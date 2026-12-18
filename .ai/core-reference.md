@@ -1,0 +1,367 @@
+# GTA-SA-PS2-RECOMPILED TECHNICAL REFERENCE
+
+> **Project:** gta-sa-ps2-recompiled (Grand Theft Auto: San Andreas, PlayStation 2 version, statically recompiled to native code)
+> **Purpose:** The authoritative lookup for externally defined facts this project depends on: the one supported disc image, the build entry points and dependency requirements, the released Linux AppImage and the toolchain it carries, the game runtime's settings and diagnostics, the repository's gates and conventions, this bench, and the upstream repository state.
+> **Authority:** Per `.ai/core.md`, consult this file before looking anything up online, and open the record behind any fact before acting on it. A record is authoritative to the extent of its `status` and cited `sources`. When a better or newer source is found online, add or revise a record and notify the user.
+
+This file records what an outside source (a repository document, a tool, an upstream project, or a measurement on this bench) says, plus observations that confirm or refute it. It does not record project history, build results, or discussion; those belong in `core-log.md`. It does not record project design choices unless an external fact forces them.
+
+The schema is inherited from the Tang family's reference format. This project is a C++/Python host recompilation of a PS2 game with no FPGA and no companion firmware: `DISC`, `BUILD`, `PACKAGE`, `RUNTIME`, `REPO`, `HOST` and `UPSTREAM` replace the embedded record kinds.
+
+---
+
+## 1. AI operating rules
+
+```yaml
+schema_version: 1
+
+record_kinds:
+  - DISC      # the supported PS2 disc image and what the tools read from it
+  - BUILD     # build entry points, toolchain and dependency requirements of this tree
+  - PACKAGE   # the released Linux AppImage, its AppRun interface and the toolchain it carries
+  - RUNTIME   # game binary behaviour, settings, logs and diagnostics observed on this bench
+  - REPO      # repository conventions, gates and layout that constrain changes
+  - HOST      # this bench: OS, CPU, GPU, driver, session and sandbox restrictions
+  - UPSTREAM  # upstream repository state and the contributions filed from this fork
+
+statuses:
+  VERIFIED:   "Primary source cited AND confirmed on this project's hardware or tools."
+  SOURCED:    "Primary source cited; not yet confirmed on this project's hardware or tools."
+  INFERRED:   "Derived from secondary sources, reverse inspection, or consistent observation; no primary source. Flag before relying on it."
+
+rules:
+  - "One fact or one tightly coupled fact group per record."
+  - "Every record cites at least one source with enough detail to re-check it: repository path plus symbol, file and line, tool version, upstream item number, or measurement on this bench with its core-log entry."
+  - "Separate what the source says (statement) from what it means for this project (consequence)."
+  - "Diagnostic or implementation limits chosen by this project are never recorded as standard or device limits. A limit this port or this bench imposes is not a limit of the game, the AppImage or the platform."
+  - "A record holds what is true now. When a fact changes or proves wrong, edit the record in place: revise statement and consequence, update verified_date and sources, and end verification with 'Revised <date> (core-log entry N): <what changed>'. Git and core-log.md keep the history; this file does not."
+  - "Before acting on a record, check that the code paths and symbols it cites still exist; fix the record in the same cycle if they do not."
+  - "Never reuse a record_id. When a record is folded into another, or split, move its id to the retired-id table in section 8 with the record that now holds its facts, after checking that every fact still true has been carried across."
+  - "An INFERRED record must say how it was inferred, in verification."
+  - "A fact that came from measurement on this bench is a source: cite the core-log entry and the tool that produced it."
+  - "The disc image and game data never enter the repository (docs/DISC.md, CONTRIBUTING.md); generated*/ code, build output and the cache are never committed."
+  - "Do not edit a header under third_party/PS2Recomp/ps2xRuntime/include to fix a host-only build problem: tools/pack_abi_check.py hashes those headers into the released pack interface id (REP-002). Host-only helpers go in ps2xRuntime/host_include."
+  - "The .ai folder is RESTRICTED project memory; only the user may change .ai/core.md (core.md). A core-syntax.md audit is required before every commit that changes anything under .ai/ other than core-syntax.md."
+  - "Only the aquasock account is pushed to from this fork; the upstream repository batinium/gta-sa-ps2-recompiled is read-only except through pull requests (core.md)."
+```
+
+---
+
+## 2. Topic catalog
+
+```yaml
+- topic_id: DISC
+  name: "The supported disc image"
+  description: "Which PS2 disc is accepted, how it is identified, its checksum, and the rules that keep it out of the repository."
+
+- topic_id: BLD
+  name: "Building the game"
+  description: "Linux toolchain and package requirements, the build entry points, what they produce, and where build output and logs live."
+
+- topic_id: PKG
+  name: "The released Linux AppImage"
+  description: "The 0.1.2 Linux x64 AppImage, its AppRun interface, the bundled toolchain and sysroot it carries, its bundled FFmpeg, and the size_t build defect of the release."
+
+- topic_id: RUN
+  name: "Game runtime and diagnostics"
+  description: "Run log format and frame counters, the Look setting defaults, the pipeline warm-up line, and observed behaviour of the game binary on this bench."
+
+- topic_id: REP
+  name: "Repository conventions and gates"
+  description: "Contribution rules, the pre-merge gate set and the pack interface id that forbids header edits."
+
+- topic_id: HST
+  name: "This bench"
+  description: "The Linux desktop this project has been built and tested on, and its sandbox restrictions."
+
+- topic_id: UPR
+  name: "Upstream repository and filed contributions"
+  description: "Repository identities, branch state, and the discussions, issues and pull requests filed from this fork."
+```
+
+---
+
+## 3. Active routing
+
+| Question | Read |
+|---|---|
+| Which disc image is accepted, and how is it checked | `DISC-001` |
+| What did `tools/sa_disc.py check` say about this bench's image | `DISC-001` |
+| Which packages and tool versions does the Linux source build need | `BLD-001` |
+| Which commands build the launcher and the game, and what do they write where | `BLD-002` |
+| What does the AppImage's `AppRun` accept, and where does its data live | `PKG-001` |
+| Which toolchain, sysroot and libstdc++ does the 0.1.2 AppImage carry | `PKG-001` |
+| Why does `AppRun prepare` with the 0.1.2 AppImage fail on `size_t` in `ps2_vu1.h` | `PKG-002` |
+| How was the AppImage build fixed, and why was the header not edited | `PKG-002`, `REP-002` |
+| Does the AppImage need FFmpeg installed; which FFmpeg decodes the boot movies | `PKG-003` |
+| How does a run log mark the frame counter and the movie and display events | `RUN-001` |
+| What do the Look settings change, and what are the first-install defaults on a computer | `RUN-002` |
+| Why does `[gs-hw] 46 draw pipelines made ahead in ...` show 10 ms or 300 ms | `RUN-003` |
+| What are the contribution rules and the gate names | `REP-001` |
+| Why does editing a runtime header fail the `pack_abi` gate | `REP-002`, `PKG-002` |
+| Which OS, GPU and driver is this bench, and why can FUSE not be used | `HST-001` |
+| What repository state and filed issues/PRs does the fork have | `UPR-001` |
+
+---
+
+## 4. Fast lookup index
+
+One line per live record, in the order of section 5. Retired ids are in section 8.
+
+```yaml
+DISC-001: "The only supported disc is Grand Theft Auto: San Andreas, PS2, USA v1.03 (SLUS_20946): SYSTEM.CNF names cdrom0:\\SLUS_20946;1 and the ELF SHA-1 must be f5f1965481d93dc1ff9d25a09ccc3fab0bede3bf; a plain ISO of about 4.5 GB; tools/sa_disc.py check verifies it"
+BLD-001: "The Linux source build needs clang 19+ with lld, CMake, Ninja, git, Python 3, glslangValidator, wayland-protocols >= 1.32 and the SDL3 dependencies, plus Vulkan/FreeType/fontconfig headers for the launcher; tools/build.py --check-deps prints the missing packages and the apt/dnf/pacman command"
+BLD-002: "tools/build.py --launcher builds GTASALauncher; tools/build.py --recompile <iso> recompiles from the disc into generated-sa/ and builds build/sa (ThinLTO + shipped profile) with iso= written to build/sa.ini; run logs are build/logs/game-<date>.log (5 kept, 8 MB each)"
+PKG-001: "The 0.1.2 Linux x64 AppImage is 176,204,280 bytes (sha256 c37692d0...c982): AppRun offers launcher, prepare|play, --check-deps, doctor, --tool NAME ARGS, --version; it bundles clang 20.1.8, CMake 4.4.5, Ninja 1.13.2, Python 3.12.16 and an Ubuntu 22.04 sysroot (glibc 2.35, libstdc++ 12.3.0); data home is ~/.local/share/gta-sa-recompiled with the source copied to <home>/source"
+PKG-002: "The 0.1.2 x64 AppImage as released stops at 609/1353 with ps2_vu1.h:332: error: unknown type name 'size_t' (bundled clang 20.1.8 + libstdc++ 12); the fast VU1 parts and ps2_vu1_fast.cpp miss the Linux -include cstddef that CMakeLists gives SA_VU1_SOURCES; extending it to _sa_fast_sources and ps2_vu1_fast.cpp (PR #54, commit 3c89455) fixes it; the header itself must not change (pack ABI)"
+PKG-003: "With the bundled toolchain (AppImage) tools/toolchain.py sets SA_FFMPEG=bundled and ps2xRuntime/CMakeLists.txt builds FFmpeg 7.1.2 from deps/ffmpeg-7.1.2.tar.xz static (MPEG-2 decoder + parser + swscale, libavcodec 61); the AppImage-built sa links only libm, libstdc++, libgcc_s and libc, and the boot movies decode through it with SA_SKIP_MOVIES=0"
+RUN-001: "A run writes game-<YYYYMMDD-HHMMSS>.log (5 kept, 8 MB each) under logs/ next to sa.ini; header holds build id, non-default settings, SA_/PS2X_ environment and GPU; lines are <seconds> [tag]; [sa-heap] trace f<N> every 30 s gives the frame counter N; [MPEG] movie start/end, [present] window, [platform] full screen, [settings] Alt+Enter, [exit] settings menu mark their events"
+RUN-002: "The Look settings are in src/settings/look.cpp: PS2 sets lod/view/foliage/light 100, aniso 0, MSAA off, motion blur/heat haze/glow/film grain on, distant lights off; PC-like sets lod/view 125, light 300, aniso 8 on a computer (2 on a phone), MSAA 4 only with a separate card; a new computer install starts at the PC-like distances (125%)"
+RUN-003: "gs_hw.cpp warmPipelines creates the 46 draw pipelines in the first frames unless PS2X_HW_WARM_PIPELINES=0 and logs '[gs-hw] 46 draw pipelines made ahead in <ms>'; on this bench warm source builds took 10.4-11.8 ms (first ever 280.2 ms) while the AppImage build took 301.8 ms at 108.8 s with a cold driver cache; the link to the observed post-intro stutter is not established"
+REP-001: "CONTRIBUTING.md and docs/AI_CONTRIBUTING.md: no game data in the repo, one small task per pull request, run sh tools/hooks/pre-merge-gates.sh (12 commit gates: duplicates, platform_rules, docs, offline_setup, features, i18n, old_python, env_switches, shaders, privacy_hosts, pack_abi, tool_key_texts), say what was run and skipped and that an AI was used; maintainer re-tests in a private copy; GPL-3.0"
+REP-002: "tools/pack_abi_check.py hashes every file under third_party/PS2Recomp/ps2xRuntime/include plus src/android/pack_abi.h into a 16-hex interface id; released packs are c91e44be5dd8e24e and the gate fails when the id changes; host-only helpers go in ps2xRuntime/host_include"
+HST-001: "This bench: Ubuntu 26.04.1 LTS, kernel 7.0.0-48-generic, X11, glibc 2.43, Core i7-14700F (28 CPUs), 31 GB RAM, RTX 4070 SUPER 12 GB, NVIDIA 595.112.07, Vulkan 1.4.329, 1920x1080 60 Hz; distro clang 21.1.8, CMake 4.2.3, Ninja 1.13.2, Python 3.14.4, system FFmpeg 8.0.1; FUSE mounts and sudo are blocked, so AppImage runs use --appimage-extract-and-run"
+UPR-001: "Upstream batinium/gta-sa-ps2-recompiled main at 7cb1caa (v0.1.2-10); fork aquasock/gta-sa-ps2-recompiled main at 45bb573 (v0.1.2-8) with branch fix/ps2_vu1_cstddef (3c89455); filed 2026-12-18: discussion #51 (Device Reports), issue #52 (Setup, open), pull request #54 (open, fixes #52)"
+```
+
+---
+
+## 5. Records
+
+Records are grouped in the order of the topic catalog, and numbered within each topic.
+
+```yaml
+- record_id: DISC-001
+  kind: DISC
+  topic_id: DISC
+  title: "The only supported disc is Grand Theft Auto: San Andreas, PS2, USA v1.03 (SLUS_20946), verified by SYSTEM.CNF and the ELF SHA-1"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "The only supported disc image is Grand Theft Auto: San Andreas for the PlayStation 2, USA, version 1.03. Its SYSTEM.CNF names cdrom0:\\SLUS_20946;1 and its boot ELF has SHA-1 f5f1965481d93dc1ff9d25a09ccc3fab0bede3bf. Eight .NM code overlays on the disc are loaded at run time. The image must be one plain .iso of about 4.5 GB; a raw 2352-byte .bin, .cue, .chd, .cso and archives must be converted first. The image on this bench is 'Grand Theft Auto - San Andreas (USA) (v1.03).iso', 4,499,767,296 bytes, kept outside the repository; tools/sa_disc.py check prints 'ok: GTA: San Andreas - SLUS-20946 (USA) v1.03' for it."
+  consequence: "The launcher and tools/sa_disc.py refuse any other disc before anything is built, and the game's start-up re-checks the ELF SHA-1. This project ships no disc image, no game code and no game assets; a different region or revision (for example the European SLES discs) is not supported. The recompiler reads the ELF and overlays from the image into generated code that must never be committed."
+  sources:
+    - "docs/DISC.md: the supported disc, the ELF SHA-1, the overlays and the image formats"
+    - "docs/GETTING_STARTED.md: 'You need your own disc image ... USA version 1.03 (SLUS_20946)'"
+    - "tools/sa_disc.py: the disc check"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): tools/sa_disc.py check printed 'ok: GTA: San Andreas - SLUS-20946 (USA) v1.03'; the build and the launcher accepted the same image"
+  verification: "Checked on this bench 2026-12-18 with tools/sa_disc.py check against the extracted image (the same check the launcher and the build run); the build then recompiled from it and the game ran from it."
+
+- record_id: BLD-001
+  kind: BUILD
+  topic_id: BLD
+  title: "The Linux source build needs clang 19+ with lld, CMake, Ninja, glslang and the SDL3 dependencies, and build.py --check-deps names what is missing"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "The Linux source build needs LLVM/clang 19 or newer with lld (clang, clang++, ld.lld and llvm-profdata of one version), CMake, Ninja, git, Python 3, glslangValidator (glslang-tools), wayland-protocols 1.32 or newer and the SDL3 build dependencies of the distribution; the launcher additionally needs the Vulkan, FreeType and fontconfig headers. 'python3 tools/build.py --check-deps' lists the missing packages and prints the install command for the distribution (apt, dnf or pacman). On this Ubuntu 26.04 bench, with clang 21.1.8, the missing packages were glslang-tools, libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev, libpipewire-0.3-dev libpulse-dev libasound2-dev, and libfreetype-dev libfontconfig-dev for the launcher; after installing them --check-deps printed 'all build dependencies found (LLVM: /usr/lib/llvm-21/bin)'."
+  consequence: "A Vulkan 1.3 driver and the user's own disc image are also required (DISC-001). 'python3 tools/build.py --launcher' builds the launcher (GTASALauncher); 'python3 tools/build.py --recompile <iso>' recompiles from the disc and builds the game; 'python3 tools/build.py' rebuilds. Docs: docs/LINUX.md, docs/GETTING_STARTED.md."
+  sources:
+    - "docs/LINUX.md: Requirements; Build and run"
+    - "docs/GETTING_STARTED.md: On a computer"
+    - "tools/build.py --check-deps and --help output"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1)"
+  verification: "Observed on this bench 2026-12-18: --check-deps named exactly those packages before they were installed and reported all found afterwards; the source build then completed."
+
+- record_id: BLD-002
+  kind: BUILD
+  topic_id: BLD
+  title: "build.py --recompile writes generated-sa/ and build/sa with iso= in build/sa.ini; run logs go to build/logs/"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "'python3 tools/build.py --launcher' builds GTASALauncher at the repository root from build/launcher. 'python3 tools/build.py --recompile <iso>' extracts SLUS_20946 from the disc, writes the translated code to generated-sa/ (never committed), builds build/sa with the default optimisation 'ThinLTO + shipped profile' (--quick or --opt none for no LTO; --opt pgo with --train for a trained profile), and writes iso=<path> into build/sa.ini next to build/sa. The game writes its run logs to build/logs/game-<YYYYMMDD-HHMMSS>.log (5 kept, 8 MB each) beside sa.ini, and its data folder is ~/.local/share/GTASARecomp/SA on Linux (saves under mc0/, mods/, cache/)."
+  consequence: "On this bench the first --recompile build took 6m23s (ps2EntryRunner 5m15s, 1347 steps), producing build/sa of 315,403,688 bytes and 1.8 GB of output (build 1.2 GB, generated 395 MB, deps 151 MB); the launcher build was 150 steps. After a change in src/, 'python3 tools/build.py' alone is enough (docs/AI_CONTRIBUTING.md)."
+  sources:
+    - "tools/build.py --help; docs/LINUX.md; docs/AI_CONTRIBUTING.md"
+    - "docs/REPORTING.md: where the run logs and crash reports live"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): build/sa.ini, build/logs/game-*.log, du of build, generated and deps"
+  verification: "Confirmed on this bench 2026-12-18 by the actual build output ('[build] ok: build/sa (optimised: ThinLTO + profile-guided)') and the files it wrote."
+
+- record_id: PKG-001
+  kind: PACKAGE
+  topic_id: PKG
+  title: "The 0.1.2 Linux x64 AppImage carries clang 20.1.8, CMake 4.4.5, Ninja 1.13.2, Python 3.12.16 and an Ubuntu 22.04 sysroot with libstdc++ 12; AppRun is its command interface"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "The Linux x86-64 release asset is GTA-SA-PS2-Recompiled-<version>-Linux-x64.AppImage; 0.1.2 is 176,204,280 bytes with sha256 c37692d0c087a0d7122fa0f0b9e771ed917855232bf88b538e166d4989b1c982 (it matches the release's SHA256SUMS.txt). Its AppRun runs the bundled launcher with no argument, or: prepare | play (tools/recomplauncher.py, for RecompLauncher), --check-deps, doctor, --tool NAME ARGS (python3 tools/NAME ARGS with the bundled Python), --version, --help. AppRun unsets LD_PRELOAD, LD_LIBRARY_PATH, PYTHONHOME, PYTHONPATH and related variables for the tools (keeping SA_ORIG_LD_PRELOAD for the game), sets SA_SYNC_INCREMENTAL=1 and SA_NO_SLOT=1, and keeps the link <data home>/appimage-tools pointing at the running image's tools. The data home is SA_HOME, else ~/.local/share/gta-sa-recompiled (a path with spaces is reached through a link without one); the source is copied to <data home>/source. The image carries clang 20.1.8 (apt.llvm.org's Ubuntu 22.04 build), CMake 4.4.5, Ninja 1.13.2, Python 3.12.16 and an Ubuntu 22.04 sysroot with glibc 2.35 and libstdc++ 12.3.0-1ubuntu1~22.04.3 (tools/appimage/lock.json); glslang and SPIRV-Cross are built from deps/ during prepare."
+  consequence: "On this bench 'AppRun --check-deps' reported 'all build dependencies found (LLVM: ~/.local/share/gta-sa-recompiled/appimage-tools/llvm/bin)', the bundled launcher's --self-test passed with 'renderer: Vulkan 1.4 (NVIDIA GeForce RTX 4070 SUPER), FreeType', and 'AppRun --tool sa_disc.py check <iso>' validated the disc. Because FUSE mounting is blocked on this bench (HOST-001), every AppImage run here used an extracted copy and --appimage-extract-and-run."
+  sources:
+    - "Extracted AppImage: AppRun script; usr/lib/sa-tools (llvm/bin/clang --version, cmake/bin/cmake --version, ninja --version, python/bin/python3 --version); usr/lib/gta-sa-recompiled/GTASALauncher"
+    - "docs/LINUX.md: AppImage; Use it"
+    - "tools/package_appimage.py, tools/appimage/lock.json (libstdc++-12-dev 12.3.0-1ubuntu1~22.04.3, llvm 20)"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1)"
+  verification: "Read from the extracted image's own binaries and script and confirmed by running --check-deps, doctor, the launcher --self-test and sa_disc.py check on this bench 2026-12-18; the sha256 matched the release's SHA256SUMS.txt."
+
+- record_id: PKG-002
+  kind: PACKAGE
+  topic_id: PKG
+  title: "The 0.1.2 x64 AppImage as released fails to compile ps2_vu1_fast.cpp with libstdc++ 12; the CMakeLists -include cstddef workaround must cover the fast VU1 parts"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "With the 0.1.2 x64 AppImage as released, 'AppRun prepare --game=<iso>' stops at 609/1353 compiling third_party/PS2Recomp/ps2xRuntime/src/lib/vu/ps2_vu1_fast.cpp with 'ps2_vu1.h:332:31: error: unknown type name size_t; did you mean std::size_t?'. ps2_vu1.h uses unqualified size_t and includes only <array>, <cstdint> and <vector>; the bundled sysroot's libstdc++ 12 does not put size_t in the global namespace from those headers, unlike the distro clang 21 / libstdc++ 15 build. The generated vu1_fast_part*.cpp files include runtime/ps2_vu1_fast.h, which reaches ps2_vu1.h first as well. CMakeLists.txt already had a Linux-only workaround adding -include cstddef to SA_VU1_SOURCES, but not to _sa_fast_sources or to ps2_vu1_fast.cpp. Extending that block to both (commit 3c89455 on branch fix/ps2_vu1_cstddef, based on upstream 7cb1caa; pull request #54, fixes issue #52) lets the bundled toolchain build and link the game. The header itself must not be edited: tools/pack_abi_check.py hashes every file under third_party/PS2Recomp/ps2xRuntime/include into the pack interface id (REP-002)."
+  consequence: "A user building from the 0.1.2 x64 AppImage on a real Linux PC cannot complete prepare until the fix is in; the fix is Linux-only and leaves the pack interface id at c91e44be5dd8e24e. The image checks missed it because tools/appimage/container_checks.sh step build compiles only '--target ps2_recomp', never ps2_runtime, and docs/LINUX.md's x64 'What was not done' records the game runtime compile as not run (2026-12-12)."
+  sources:
+    - "third_party/PS2Recomp/ps2xRuntime/include/runtime/ps2_vu1.h line 332; ps2xRuntime/src/lib/vu/ps2_vu1_fast.cpp; ps2xRuntime/host_include/runtime/ps2_vu1_fast.h"
+    - "CMakeLists.txt: the Linux set_property block adding -include cstddef (SA_VU1_SOURCES; then _sa_fast_sources and ps2_vu1_fast.cpp)"
+    - "tools/pack_abi_check.py; tools/appimage/container_checks.sh step build; docs/LINUX.md What was not done"
+    - "Upstream issue #52 and pull request #54 (batinium/gta-sa-ps2-recompiled)"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1)"
+  verification: "Reproduced 2026-12-18 on the pristine extracted image (failed at 609/1353 with the bundled clang 20.1.8), and isolated with a file containing only <array>, <cstdint>, <vector> and 'size_t x;' (fails with the bundled sysroot, compiles with the system libstdc++ 15). Extending CMakeLists.txt let the build finish (remaining 68 steps, 1m55s); a full build of the same source with #include <cstddef> placed in the header took 742 steps in 4m43s. The built game then decoded both boot movies and played ~8 minutes at 60 fps with no crash. Pull request #54 passes all twelve pre-merge gates and the source build re-verified at 596 steps."
+
+- record_id: PKG-003
+  kind: PACKAGE
+  topic_id: PKG
+  title: "The AppImage builds FFmpeg 7.1.2 static from deps/ffmpeg-7.1.2.tar.xz (SA_FFMPEG=bundled); the boot movies decode through it"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "On Linux with the bundled toolchain (the AppImage, SA_BUNDLED_TOOLS set), tools/toolchain.py passes -DSA_FFMPEG=bundled, and ps2xRuntime/CMakeLists.txt builds FFmpeg 7.1.2 from deps/ffmpeg-7.1.2.tar.xz with ExternalProject into <build>/ThirdParty/ffmpeg-prefix/install: the MPEG-2 decoder, its parser and swscale, static, LGPL; its headers show libavcodec major 61. The AppImage-built sa needs no shared libav* libraries: ldd reports only libm, libstdc++, libgcc_s and libc. A source build on Linux takes the system's libav* through pkg-config instead (on this bench libavcodec 62.11.100, FFmpeg 8.0.1)."
+  consequence: "The AppImage needs no FFmpeg installed on the computer. The boot movies (Rockstar logos, then the intro; CDSTREAM and mpeg.nm) are skipped by default through display.skip_intro / SA_SKIP_MOVIES; with SA_SKIP_MOVIES=0 they decode through this FFmpeg path, which is the one way to exercise it."
+  sources:
+    - "tools/toolchain.py: SA_FFMPEG=bundled when bundled_tools()"
+    - "docs/PS2RECOMP_PATCHES.md: row for Linux SA_FFMPEG=bundled"
+    - "docs/LINUX.md: the ffmpeg line in 'What was proven'"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): release/ThirdParty/ffmpeg-prefix/install, libavcodec version_major.h 61, ldd of the AppImage-built sa"
+  verification: "The bundled FFmpeg 7.1.2 built during configure of the AppImage source session on this bench 2026-12-18; the AppImage-built game's ldd listed only libm, libstdc++, libgcc_s and libc; run with SA_SKIP_MOVIES=0, the log shows '[MPEG] movie start: 640x480, sound on' twice and 'movie end: 461 pictures' and 'movie end: 2661 pictures', and the operator reported both movies' picture and audio as correct."
+
+- record_id: RUN-001
+  kind: RUNTIME
+  topic_id: RUN
+  title: "A run log is game-<time>.log under logs/ beside sa.ini; [sa-heap] trace f<N> every 30 s carries the frame counter"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "Each run writes game-<YYYYMMDD-HHMMSS>.log beside sa.ini (build/logs/ for the source build; <data home>/h/logs/ for an AppImage data home), keeping five logs of at most 8 MB each. The header carries the build line (version 0.1.2, commit ...), platform, sa.ini path, 'last run: ended normally', the settings that differ from their defaults, the SA_/PS2X_ environment and the GPU. Log lines are '<seconds since start> [tag] ...'. Every 30 s a '[sa-heap] trace f<N>:' line gives the frame counter N with heap and streaming figures; '[sa-physguard] frame N' appears when a physics guard fires; '[MPEG] movie start: 640x480, sound on' and 'movie end: <n> pictures', '[present] window <W>x<H> picture ...', '[platform] full screen' or 'windowed', '[settings] Alt+Enter: ...', '[gs-hw]', '[rhi]', '[timing]' and the '[exit]' / '[run] window close requested' lines record their events."
+  consequence: "Frame rate over an interval is the frame-counter difference divided by the time difference of two sa-heap lines; on this bench the source run gave 12603 frames in 210.1 s (59.99 fps, vsync-limited on the 60 Hz display). The clean exit to the launcher appears as '[trainer] Exit to launcher: done', '[exit] settings menu (to the launcher)' and '[run] window close requested'."
+  sources:
+    - "src/main.cpp and the runtime's diag/heap logging (the sa-heap trace string)"
+    - "docs/REPORTING.md; docs/CONTROLS.md (Alt+Enter; Exit to launcher)"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): build/logs/game-20261218-084300.log through game-20261218-085424.log; AppImage log game-20261218-125719.log"
+  verification: "Confirmed by reading the logs written on this bench 2026-12-18; the settings/environment lines matched the command line used and the frame-counter rates matched the 60 Hz display's vsync."
+
+- record_id: RUN-002
+  kind: RUNTIME
+  topic_id: RUN
+  title: "The Look setting is two fixed value sets in src/settings/look.cpp; a new computer install starts at PC-like distances (125%)"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "src/settings/look.cpp defines the looks as ordinary settings. PS2 sets graphics.motion_blur 1, heat_haze 1, glow 1, film_grain 1, display.aniso 0, display.msaa 1 (off), graphics.lod_distance 100, view_distance 100, foliage_distance 100, light_distance 100, distant_lights 0. PC-like sets motion_blur 0, heat_haze 0, glow 0, film_grain 0, display.aniso 8 on a computer (2 on a phone), graphics.lod_distance 125, view_distance 125, light_distance 300, and display.msaa 4 only when m.card && !m.phone. docs/SETTINGS.md's Look table gives the first-install values on a computer as: detail distance 125%, view distance 125%, anisotropic 2x, MSAA Off, light distance 300%."
+  consequence: "The source and AppImage runs on this bench log PS2X_HW_SCALE=2, PS2X_HW_MSAA=1, PS2X_HW_ANISO=2, frame cap unlimited, V-sync on, 1920x1080 full screen and 'LOD distance 125%, view distance 125%' (the PC-like look). Because View distance multiplies the far clip while the fog still begins where it did and thins over the longer range, distant objects and trees pop in more visibly than on the PS2 at 125%; Graphics > Look > PS2 (100% distances) restores the console's look."
+  sources:
+    - "src/settings/look.cpp: lookTable() and rules()"
+    - "docs/SETTINGS.md: Look (Graphics > Look); Draw distance"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): the [sa-drawdist] on: LOD distance 125%, view distance 125% and [gs-hw] options now lines"
+  verification: "Read from src/settings/look.cpp and confirmed in the run logs of this bench 2026-12-18, whose [sa-drawdist] line reported LOD distance 125% and view distance 125%."
+
+- record_id: RUN-003
+  kind: RUNTIME
+  topic_id: RUN
+  title: "The 46 draw pipelines are warmed in the first frames and logged with their time; the logged milliseconds show the driver cache state"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "gs_hw.cpp warmPipelines() creates the 46 draw pipelines San Andreas uses during the first frames (kKeys, a zero-area triangle each, at most 4 ms per frame), unless PS2X_HW_WARM_PIPELINES=0; when the list is done it logs '[gs-hw] 46 draw pipelines made ahead in <ms>'. PS2X_HW_LOG_PIPELINES=1 logs each pipeline creation with its time. The Vulkan renderer keeps a pipeline cache on disk only on Android (or with an explicit SA_VK_PIPELINE_CACHE); on desktop the driver keeps its own cache."
+  consequence: "The logged time shows how many pipelines the driver had to compile for that binary. On this bench the first morning source-build run logged 280.2 ms, later source runs 10.4-11.8 ms; the AppImage build, whose bundled glslang produced different SPIR-V from the system glslang 16.2 build, logged 301.8 ms at 108.8 s just after the intro. Its frame counter lost about 300 frames in six minutes (largest cluster 132.7-138.3 s, 264 frames in 5.55 s = 47.6 fps) next to first-time VU1 programs and clothes.nm/cutscene.nm loads; a causal link to the two >1 s stutters the operator saw is not established and was not reported upstream."
+  sources:
+    - "ps2xRuntime/src/lib/gs/gs_hw.cpp: warmPipelines(), PS2X_HW_WARM_PIPELINES, PS2X_HW_LOG_PIPELINES"
+    - "src/rhi/vulkan/rhi_vulkan.cpp: pipelineCachePath()"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): [gs-hw] lines in build/logs/game-20261218-083410.log, -083539.log, -084300.log, -085424.log and the AppImage log game-20261218-125719.log"
+  verification: "Read from the code and confirmed from the run logs of this bench 2026-12-18. The warm/cold explanation of the additional AppImage stutter is a hypothesis only; the frame-rate and pipeline-time figures themselves are measured."
+
+- record_id: REP-001
+  kind: REPO
+  topic_id: REP
+  title: "Contribution rules: no game data, one small task per PR, twelve pre-merge gates, AI use disclosed, GPL-3.0"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "CONTRIBUTING.md, docs/AI_CONTRIBUTING.md and docs/TASKS.md govern contributions: the repository never holds game data (no disc image, ELF, generated*/ code, extracted assets or game screenshots); one small task per pull request; sh tools/hooks/pre-merge-gates.sh must pass; the pull request says what was run and what was skipped, which platforms could not be tried, and that an AI agent was used if so; a person must have read and tried the change; accepted changes are re-tested by the maintainer in a private copy and released under GPL-3.0. A task from docs/TASKS.md needs no prior approval; anything else is asked under Discussions > Ideas first. The 'commit' gate set run by tools/hooks/pre-merge-gates.sh has 12 checks: duplicates, platform_rules, docs, offline_setup, features, i18n, old_python, env_switches, shaders, privacy_hosts, pack_abi and tool_key_texts."
+  consequence: "Pull request #54 (one CMakeLists.txt change) was checked with all 12 gates passing. 'python3 tools/install_hooks.py .' installs the pre-commit and pre-merge-commit hooks so the gates run on every commit."
+  sources:
+    - "CONTRIBUTING.md; docs/AI_CONTRIBUTING.md; docs/TASKS.md"
+    - "tools/hooks/pre-merge-gates.sh and its output on this bench"
+    - "Upstream pull request #54"
+  verification: "Read from the cited files and observed on this bench 2026-12-18: sh tools/hooks/pre-merge-gates.sh reported 'gates (commit): all passed' for the branch fix/ps2_vu1_cstddef (commit 3c89455)."
+
+- record_id: REP-002
+  kind: REPO
+  topic_id: REP
+  title: "tools/pack_abi_check.py hashes the runtime include headers into the game-pack interface id c91e44be5dd8e24e; header edits fail the gate"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "tools/pack_abi_check.py computes the game-pack interface id as the first 16 hex digits of SHA-1 over one line '<relative path> <sha1 of the file, CRLF normalised>' for every file under third_party/PS2Recomp/ps2xRuntime/include plus src/android/pack_abi.h, sorted by path. The released id for the 0.1.0 and 0.1.1 packs is c91e44be5dd8e24e; the check fails if the computed id differs. Headers the recompiled code does not need belong in third_party/PS2Recomp/ps2xRuntime/host_include; the released ABI id is changed only when packs really cannot work any more."
+  consequence: "Any edit to a header under ps2xRuntime/include (for example adding #include <cstddef> to ps2_vu1.h) changes the interface id and fails the pack_abi gate; the Android app would then refuse every existing game pack. That is why the Linux size_t fix in PR #54 changes only CMakeLists.txt (compile option -include cstddef) and not the header."
+  sources:
+    - "tools/pack_abi_check.py (RELEASED_ABI, HEADERS, OWN, interface_id())"
+    - "tools/hooks/pre-merge-gates.sh gate pack_abi"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1)"
+  verification: "Observed on this bench 2026-12-18: with the unmodified tree the gate reported 'pack interface id c91e44be5dd8e24e: the packs players have still open', and after adding #include <cstddef> to ps2_vu1.h it failed with 'pack interface id ef1b861a5b42244f, the released packs have c91e44be5dd8e24e'."
+
+- record_id: HST-001
+  kind: HOST
+  topic_id: HOST
+  title: "This bench is Ubuntu 26.04.1 on a Core i7-14700F with an RTX 4070 SUPER on X11; FUSE mounts and sudo are blocked"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "This bench is Ubuntu 26.04.1 LTS (Resolute Raccoon), kernel 7.0.0-48-generic x86_64, glibc 2.43, X11 session (XDG_SESSION_TYPE=x11), Intel Core i7-14700F (28 logical CPUs), 31.1 GB RAM, NVIDIA GeForce RTX 4070 SUPER (12282 MB device-local heap, 23851 MB host heap), driver 595.112.07, Vulkan 1.4.329 (loader 1.4.341, llvmpipe Mesa 26.2.4 as software fallback), 1920x1080 60 Hz display. The distro toolchain is clang 21.1.8 (/usr/lib/llvm-21/bin), CMake 4.2.3, Ninja 1.13.2, Python 3.14.4, glslangValidator 16.2.0-2 (glslang-tools) and the system FFmpeg libraries libavcodec 62.11.100 (FFmpeg 8.0.1). The session blocks FUSE mounts ('fusermount3: mount failed: Operation not permitted') and sudo ('The \"no new privileges\" flag is set, which prevents sudo from running as root'), so AppImage images here are run with --appimage-extract-and-run or --appimage-extract."
+  consequence: "Timings and test results in core-log entries taken here are for this hardware and environment only. The AppImage's FUSE double-click path cannot be tested here; build dependencies had to be installed system-wide by the user (BLD-001) rather than by the tool's pkexec path."
+  sources:
+    - "Measurement on this bench 2026-12-18 (core-log entry 1): run-log device report lines, nvidia-smi, vulkaninfo --summary, lscpu, /etc/os-release, the fusermount3 and sudo error output"
+    - "docs/LINUX.md: Requirements; AppImage"
+  verification: "Read from the machine directly on 2026-12-18; the FUSE and sudo restrictions were reproduced by running fusermount3 and sudo -n."
+
+- record_id: UPR-001
+  kind: UPSTREAM
+  topic_id: UPR
+  title: "Upstream is batinium/gta-sa-ps2-recompiled (main 7cb1caa); the fork's main is 45bb573 and the filed items are discussion #51, issue #52 and PR #54"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "The upstream project is batinium/gta-sa-ps2-recompiled (default branch main, GPL-3.0) and this fork is aquasock/gta-sa-ps2-recompiled (origin). On 2026-12-18 the fork's main is at 45bb573 (v0.1.2-8-g45bb573) and upstream main at 7cb1caa (v0.1.2-10-g7cb1caa). Release v0.1.2 carries GTA-SA-PS2-Recompiled-0.1.2-Linux-x64.AppImage, -Linux-arm64.AppImage, -Linux-source.zip, -Windows-x64.zip, -macOS.zip, -Android-arm64.apk, ffmpeg-7.1.2.tar.xz, libdwarf-2.2.0.tar.gz, libiconv-1.19.1.tar.gz, recompa.json and SHA256SUMS.txt. Filed from the fork and still open at the end of the session: discussion #51 in the Device Reports category (Linux x86-64, Ubuntu 26.04, i7-14700F, RTX 4070 SUPER), issue #52 ([Setup], the 0.1.2 AppImage size_t build failure) and pull request #54 (fix/ps2_vu1_cstddef -> main, commit 3c89455, fixes #52). Upstream discussions were sparse: one earlier Linux Device Reports post (#50, 2026-12-12, Fedora/RX 9070 XT, 0.1.1)."
+  consequence: "Only the aquasock account is pushed to from this fork (core.md); upstream main and its branches are touched only through pull requests. The fork's main does not include the two upstream commits after 45bb573 until someone syncs it."
+  sources:
+    - "gh api / gh issue list / gh pr list / gh api graphql output on 2026-12-18"
+    - "git remotes origin and upstream; git log --oneline; git describe --tags"
+    - "Measurement on this bench 2026-12-18 (core-log entry 1)"
+  verification: "Read from the GitHub API and the local repository on 2026-12-18: discussion #51, issue #52 and pull request #54 were created during this session and returned their URLs; the branch and tag counts came from git describe."
+```
+
+---
+
+## 6. Record template
+
+```yaml
+- record_id: <TOPIC>-<NNN>
+  kind: DISC | BUILD | PACKAGE | RUNTIME | REPO | HOST | UPSTREAM
+  topic_id: <TOPIC>
+  title: "Short noun phrase"
+  status: VERIFIED | SOURCED | INFERRED
+  verified_date: YYYY-MM-DD
+  statement: "What the source says, with exact values and units"
+  consequence: "What it means for this project, or where it is implemented"
+  sources:
+    - "Document or repository path and symbol, tool version, upstream item, or measurement on this bench with its core-log entry"
+  verification: "How and when it was confirmed, or why it is not yet confirmed; then any 'Revised <date> (core-log entry N): ...' notes"
+```
+
+---
+
+## 7. Maintenance boundary
+
+- Keep external facts, their sources, and their verification status here.
+- Keep build results, failures, rationale, and chronology in `core-log.md`; cite a log entry number in `verification` instead of repeating it. A built binary's size or hash is log material, not reference material.
+- Do not add speculative records for topics that have not been looked up. An unanswered question stays out of this file until a source answers it.
+- Keep this file current rather than historical: when a record's source is replaced by a newer document or tool version, or its fact changes, revise the record in place and let git and `core-log.md` carry the history (section 1).
+- A record whose status is SOURCED is a to-do with a citation: the first observation that confirms it should move it to VERIFIED and date it.
+- A `core-syntax.md` audit is required whenever this file changes, per `.ai/core.md`.
+
+```yaml
+last_reviewed: 2026-12-18
+```
+
+---
+
+## 8. Retired record ids
+
+These ids are no longer records. Each one's facts that are still true were carried into the record named, so code, documents and log entries that cite a retired id should be read as citing that record. The full text is in git history.
+
+| Retired id | Now in | What it said |
+|---|---|---|
+| (none) | | |
+
+Records DISC-001, BLD-001 to BLD-002, PKG-001 to PKG-003, RUN-001 to RUN-003, REP-001 to REP-002, HST-001 and UPR-001 are the first records of this project's reference; this file was created on 2026-12-18 from the first bench session (core-log entry 1).
+
+---

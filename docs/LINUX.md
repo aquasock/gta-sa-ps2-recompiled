@@ -198,6 +198,25 @@ build log in the data folder).
 
 (Known limits: no training of a profile; glibc 2.35 or newer; the data folder needs the same room as any build.)
 
+### What was proven on a real Linux PC (2026-12-18)
+
+One session on a real machine, outside any container: Ubuntu 26.04.1 LTS, kernel 7.0.0-48-generic, X11,
+Core i7-14700F (28 threads), 31 GB RAM, NVIDIA GeForce RTX 4070 SUPER (driver 595.112.07, Vulkan 1.4.329)
+on a 1920x1080 60 Hz display. The 0.1.2 x64 AppImage was run from an extracted copy
+(`--appimage-extract-and-run`; a FUSE mount was not permitted in that session).
+
+| What | Result |
+|---|---|
+| `--check-deps`, `doctor`, the bundled launcher's `--self-test`, `sa_disc.py check` | ok; the bundled LLVM in `appimage-tools/llvm/bin`; Vulkan 1.4 on the 4070 SUPER |
+| `AppRun prepare` with the image as released | stops at 609/1353: `ps2_vu1.h:332: error: unknown type name 'size_t'` (bundled clang 20.1.8, libstdc++ 12). Fixed by giving the fast VU1 parts and `ps2_vu1_fast.cpp` the existing Linux `-include cstddef` of `CMakeLists.txt` (issue #52, pull request #54) |
+| `AppRun prepare` after that fix | builds to the end and reports "Ready to play" (the failed build took the remaining 68 steps, 1m55s; a full build of the same source with the include in the header was 742 steps, 4m43s on 28 threads) |
+| the bundled FFmpeg 7.1.2 (`SA_FFMPEG=bundled`, MPEG-2 decoder + swscale) | built during configure and linked statically (`ldd sa` asks only for libm, libstdc++, libgcc_s, libc); the two boot movies play with correct picture and audio (`SA_SKIP_MOVIES=0`: 461 and 2661 pictures) |
+| the game from the AppImage build | 8 minutes, 60 fps vsync-limited, no crash, F2 > Quit |
+| the source build on the same machine (`python3 tools/build.py --recompile <iso>`, distro clang 21) | 6m23s, 1347 steps (compile 5m15s), ThinLTO + the shipped profile; 1.8 GB of disk; about 10 minutes of play at 60 fps, Alt+Enter both ways, exit to the launcher |
+
+Not tried there: FUSE mounting (the double-click path), the AppImage's launcher window on a display (only its
+`--self-test`), RecompLauncher, Wayland, a machine with no compiler installed, another GPU or distribution, a Deck.
+
 ## ARM64
 
 A 64-bit ARM Linux computer runs the game as native ARM64 code, the same code path as the Mac and phone builds. Two ways, as on a
