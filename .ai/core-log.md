@@ -58,3 +58,33 @@ Delete the branch `fix/ps2_vu1_cstddef` from the fork (local and `origin`) once 
 - User Test: N/A
 
 ---
+
+## 3 COMMIT Unreleased 2026-12-18T14:20:34-07:00
+
+#### Coming From:
+
+Unreleased ae25144
+
+#### Purpose:
+
+Record the investigation that traced the AppImage build's recurring stutters to the disc image on a USB hard disk and the resulting guidance in `docs/DISC.md`.
+
+#### Outcome:
+
+The stutter the operator saw after the intro on the 0.1.2 AppImage build was re-tested twice with the same AppImage-built binary and the user's saves copied into `rl/h/data/mc0`, with `PS2X_PERF_LOG` and `PS2X_HW_LOG_PIPELINES=1` recording: the first run (ISO on `/run/media/vash/BACKUPS/PS2/...iso`, a rotational USB disk `/dev/sdc`, WDC WD60EZRZ) showed `46 draw pipelines made ahead in 11.3 ms` and no mid-game pipeline creation, so the cold-shader hypothesis was dropped, while `perf-resume.csv` (10 minutes, 36,220 frames) had 12 frames with `game_ms` 456-661 ms and render, worker and gs times under 5 ms with `wait_ms` zero, several beside IOPAudio bank loads; `src/disc/iso_image.cpp` maps the ISO with `mmap(MAP_SHARED)` and `readBytes` is a `memcpy` from the mapping reached by `ps2_iop_host.cpp: readDiscSectors`, so an uncached page is a synchronous read on the game thread; `mincore` reported 11.1% of the ISO's 1,098,576 pages resident and an `O_DIRECT` random 1 MiB read from the USB disk took 650.9 ms cold and 9.2-19.5 ms after. The second run used an NVMe copy of the same ISO (`gta-appimage-test/sa-nvme.iso`, `cmp` identical, dropped from the page cache with `fadvise(DONTNEED)` before launch, `rl/h/sa.ini` `iso=` pointed at it): `perf-nvme.csv` (7 minutes, 25,028 frames) had 0 frames over 150 ms `game_ms`, a 16.666 ms median frame and no mid-game pipeline creation, and the operator reported no stutter and a perfect 60 fps through the next mission; the morning source-build run had been flat because the recompile had just read the whole image into the page cache. The stutter is our storage placement, not a defect of the project, and by the user's decision it was not reported to the maintainer. `docs/DISC.md` gained a "Where to keep the image" paragraph, `gta-sa-appimage-stutter-note.md` outside the repository was rewritten as resolved, and `.ai/core-reference.md` gained DISC-002 and a revised verification note on RUN-003; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry three of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+No work remains for the stutter; the NVMe copy of the ISO (`gta-appimage-test/sa-nvme.iso`) and the USB original both exist and either can be used. The open upstream items are unchanged from entry two (issue #52, pull request #54 and discussion #51 awaiting the maintainer, branch `fix/ps2_vu1_cstddef` kept while #54 is open).
+
+#### Files Modified:
+
+- docs/DISC.md
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

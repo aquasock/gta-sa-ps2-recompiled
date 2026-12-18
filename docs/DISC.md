@@ -24,3 +24,9 @@ A disc read that stops at a scratch is a bad copy: clean the disc and read it ag
 `python3 tools/sa_disc.py check sa.iso`. Only the USA v1.03 disc works. A `.bin` that is a plain image can be renamed to
 `.iso`; `.cue`, raw 2352-byte `.bin`, `.chd`, `.cso` and archives must be converted first (the launcher says how when you
 choose one). Never share the image.
+
+**Where to keep the image.** The game reads the `.iso` while it plays: the disc streaming and the I/O processor's sound
+loader (`CDSTREAM.IRX`, `IOPAUDIO.IRX`) fetch sectors through a read-only mapping of the file, and a page that is not in
+memory is read on the game thread. Keep the image on a local SSD. With the 4.5 GB image on a USB hard disk that had spun
+down, a 2026-12-18 run on one machine had 12 stalls of 456-661 ms in ten minutes (game thread blocked in the read; GPU
+idle); the same build reading the same image from an NVMe drive had none.

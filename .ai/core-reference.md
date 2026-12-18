@@ -87,6 +87,7 @@ rules:
 |---|---|
 | Which disc image is accepted, and how is it checked | `DISC-001` |
 | What did `tools/sa_disc.py check` say about this bench's image | `DISC-001` |
+| Where should the disc image be stored, and why does a slow disk stall the game | `DISC-002` |
 | Which packages and tool versions does the Linux source build need | `BLD-001` |
 | Which commands build the launcher and the game, and what do they write where | `BLD-002` |
 | What does the AppImage's `AppRun` accept, and where does its data live | `PKG-001` |
@@ -110,6 +111,7 @@ One line per live record, in the order of section 5. Retired ids are in section 
 
 ```yaml
 DISC-001: "The only supported disc is Grand Theft Auto: San Andreas, PS2, USA v1.03 (SLUS_20946): SYSTEM.CNF names cdrom0:\\SLUS_20946;1 and the ELF SHA-1 must be f5f1965481d93dc1ff9d25a09ccc3fab0bede3bf; a plain ISO of about 4.5 GB; tools/sa_disc.py check verifies it"
+DISC-002: "The game reads the ISO while it plays (CDSTREAM.IRX, IOPAUDIO.IRX -> ps2_iop_host.cpp readDiscSectors -> IsoImage::readBytes, a memcpy from an mmap(MAP_SHARED) of the file, src/disc/iso_image.cpp); an uncached page is a synchronous read on the game thread, so keep the ISO on a local SSD: on a sleeping USB HDD 12 stalls of 456-661 ms game_ms in 10 min, on an NVMe 0 in 7 min"
 BLD-001: "The Linux source build needs clang 19+ with lld, CMake, Ninja, git, Python 3, glslangValidator, wayland-protocols >= 1.32 and the SDL3 dependencies, plus Vulkan/FreeType/fontconfig headers for the launcher; tools/build.py --check-deps prints the missing packages and the apt/dnf/pacman command"
 BLD-002: "tools/build.py --launcher builds GTASALauncher; tools/build.py --recompile <iso> recompiles from the disc into generated-sa/ and builds build/sa (ThinLTO + shipped profile) with iso= written to build/sa.ini; run logs are build/logs/game-<date>.log (5 kept, 8 MB each)"
 PKG-001: "The 0.1.2 Linux x64 AppImage is 176,204,280 bytes (sha256 c37692d0...c982): AppRun offers launcher, prepare|play, --check-deps, doctor, --tool NAME ARGS, --version; it bundles clang 20.1.8, CMake 4.4.5, Ninja 1.13.2, Python 3.12.16 and an Ubuntu 22.04 sysroot (glibc 2.35, libstdc++ 12.3.0); data home is ~/.local/share/gta-sa-recompiled with the source copied to <home>/source"
@@ -145,6 +147,20 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "tools/sa_disc.py: the disc check"
     - "Measurement on this bench 2026-12-18 (core-log entry 1): tools/sa_disc.py check printed 'ok: GTA: San Andreas - SLUS-20946 (USA) v1.03'; the build and the launcher accepted the same image"
   verification: "Checked on this bench 2026-12-18 with tools/sa_disc.py check against the extracted image (the same check the launcher and the build run); the build then recompiled from it and the game ran from it."
+
+- record_id: DISC-002
+  kind: DISC
+  topic_id: DISC
+  title: "The game reads the ISO during play through an mmap on the game thread, so the image belongs on a local SSD"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "The game streams from the disc image while it plays: CDSTREAM.IRX and IOPAUDIO.IRX fetch sectors through PS2IopHostAdapter::readDiscSectors (ps2xRuntime/src/lib/ps2_iop_host.cpp), which calls IPS2DiscImage::readBytes; IsoImage (src/disc/iso_image.cpp) maps the file with mmap(MAP_SHARED, PROT_READ) and readBytes is a memcpy from that mapping. A page not in the page cache is therefore a synchronous disk read on the game thread. On this bench the ISO was on /dev/sdc, a rotational USB disk (WDC WD60EZRZ): 11.1% of its 1,098,576 pages were resident, an O_DIRECT random 1 MiB read took 650.9 ms cold and 9.2-19.5 ms after, and with the AppImage-built game (PS2X_PERF_LOG) a 10-minute run had 12 frames with game_ms 456-661 ms (render/worker/gs <= 5 ms, wait_ms 0), several beside IOPAudio bank loads. With the same image copied to an NVMe drive (page cache dropped first) a 7-minute run had 0 frames over 150 ms game_ms and a 16.666 ms median frame."
+  consequence: "Keep the disc image on a local SSD; a sleeping USB hard disk or a network share can stall the game for up to a second at a time. This is where the image is stored, not a defect of the recompiler. docs/DISC.md has a 'Where to keep the image' paragraph in this fork. The morning source-build run had been flat 60.0 fps because the recompile had just read the whole image into the page cache."
+  sources:
+    - "src/disc/iso_image.cpp lines 112-125 (mmap) and 242-258 (readBytes); third_party/PS2Recomp/ps2xRuntime/src/lib/ps2_iop_host.cpp: readDiscSectors"
+    - "docs/DISC.md: Where to keep the image"
+    - "Measurement on this bench 2026-12-18 (core-log entries 1 and 3): gta-appimage-test/perf-resume.csv and perf-nvme.csv, mincore and O_DIRECT probes, gta-sa-appimage-stutter-note.md"
+  verification: "Confirmed 2026-12-18 by the A/B: same AppImage-built game and same saves, ISO on the USB HDD gave 12 main-thread stalls >150 ms, ISO on the NVMe gave none and the operator reported no stutter; O_DIRECT and mincore probes showed the disk latency and the sparse page cache."
 
 - record_id: BLD-001
   kind: BUILD
@@ -261,7 +277,7 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "ps2xRuntime/src/lib/gs/gs_hw.cpp: warmPipelines(), PS2X_HW_WARM_PIPELINES, PS2X_HW_LOG_PIPELINES"
     - "src/rhi/vulkan/rhi_vulkan.cpp: pipelineCachePath()"
     - "Measurement on this bench 2026-12-18 (core-log entry 1): [gs-hw] lines in build/logs/game-20261218-083410.log, -083539.log, -084300.log, -085424.log and the AppImage log game-20261218-125719.log"
-  verification: "Read from the code and confirmed from the run logs of this bench 2026-12-18. The warm/cold explanation of the additional AppImage stutter is a hypothesis only; the frame-rate and pipeline-time figures themselves are measured."
+  verification: "Read from the code and confirmed from the run logs of this bench 2026-12-18. Revised 2026-12-18 (core-log entry 3): a later warm-cache run with PS2X_HW_LOG_PIPELINES=1 showed no mid-game pipeline creation while the stutter still occurred; the cause was found to be ISO page faults on a USB HDD (DISC-002), not shader compilation."
 
 - record_id: REP-001
   kind: REPO
@@ -362,6 +378,6 @@ These ids are no longer records. Each one's facts that are still true were carri
 |---|---|---|
 | (none) | | |
 
-Records DISC-001, BLD-001 to BLD-002, PKG-001 to PKG-003, RUN-001 to RUN-003, REP-001 to REP-002, HST-001 and UPR-001 are the first records of this project's reference; this file was created on 2026-12-18 from the first bench session (core-log entry 1).
+Records DISC-001, BLD-001 to BLD-002, PKG-001 to PKG-003, RUN-001 to RUN-003, REP-001 to REP-002, HST-001 and UPR-001 are the first records of this project's reference; this file was created on 2026-12-18 from the first bench session (core-log entry 1). DISC-002 was added in core-log entry 3.
 
 ---
