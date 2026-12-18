@@ -27,3 +27,34 @@ Await the maintainer's response on issue #52, pull request #54 and discussion #5
 - User Test: N/A
 
 ---
+
+## 2 COMMIT Unreleased 2026-12-18T13:52:44-07:00
+
+#### Coming From:
+
+Unreleased 02226a1
+
+#### Purpose:
+
+Bring the fork's `main` up to date with upstream `main` and record the branch status in project memory.
+
+#### Outcome:
+
+`git merge --no-edit upstream/main` merged upstream's two commits (`97ff59a README: use of AI in this project` and `7cb1caa website: Google Search Console tag`) into fork `main` at `02226a1` in this merge commit, changing `README.md` (+8 lines, the AI-use note) and `site/index.html` (+1 line); there were no conflicts. `sh tools/hooks/pre-merge-gates.sh` passed all twelve gates on the merged tree (`docs`: 1436 links and mentions, 0 broken; `pack_abi` unchanged at `c91e44be5dd8e24e`). The branch `fix/ps2_vu1_cstddef` (commit `3c89455`, pushed to origin) was left in place because pull request #54 is still open with it as its head: deleting the branch now would close the pull request, so removal is deferred until #54 merges or is closed. `.ai/core-reference.md` UPR-001 was revised in place for the merged state; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry two of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+Delete the branch `fix/ps2_vu1_cstddef` from the fork (local and `origin`) once pull request #54 is merged or closed; await the maintainer's response on issue #52, pull request #54 and discussion #51; otherwise the open items are unchanged from entry one.
+
+#### Files Modified:
+
+- README.md
+- site/index.html
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---

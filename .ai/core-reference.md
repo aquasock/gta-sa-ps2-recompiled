@@ -121,7 +121,7 @@ RUN-003: "gs_hw.cpp warmPipelines creates the 46 draw pipelines in the first fra
 REP-001: "CONTRIBUTING.md and docs/AI_CONTRIBUTING.md: no game data in the repo, one small task per pull request, run sh tools/hooks/pre-merge-gates.sh (12 commit gates: duplicates, platform_rules, docs, offline_setup, features, i18n, old_python, env_switches, shaders, privacy_hosts, pack_abi, tool_key_texts), say what was run and skipped and that an AI was used; maintainer re-tests in a private copy; GPL-3.0"
 REP-002: "tools/pack_abi_check.py hashes every file under third_party/PS2Recomp/ps2xRuntime/include plus src/android/pack_abi.h into a 16-hex interface id; released packs are c91e44be5dd8e24e and the gate fails when the id changes; host-only helpers go in ps2xRuntime/host_include"
 HST-001: "This bench: Ubuntu 26.04.1 LTS, kernel 7.0.0-48-generic, X11, glibc 2.43, Core i7-14700F (28 CPUs), 31 GB RAM, RTX 4070 SUPER 12 GB, NVIDIA 595.112.07, Vulkan 1.4.329, 1920x1080 60 Hz; distro clang 21.1.8, CMake 4.2.3, Ninja 1.13.2, Python 3.14.4, system FFmpeg 8.0.1; FUSE mounts and sudo are blocked, so AppImage runs use --appimage-extract-and-run"
-UPR-001: "Upstream batinium/gta-sa-ps2-recompiled main at 7cb1caa (v0.1.2-10); fork aquasock/gta-sa-ps2-recompiled main at 45bb573 (v0.1.2-8) with branch fix/ps2_vu1_cstddef (3c89455); filed 2026-12-18: discussion #51 (Device Reports), issue #52 (Setup, open), pull request #54 (open, fixes #52)"
+UPR-001: "Upstream batinium/gta-sa-ps2-recompiled main at 7cb1caa (v0.1.2-10); fork aquasock/gta-sa-ps2-recompiled main merges upstream/main 7cb1caa over the doc commit 02226a1, with branch fix/ps2_vu1_cstddef (3c89455) still the head of open pull request #54; filed 2026-12-18: discussion #51 (Device Reports), issue #52 (Setup, open), pull request #54 (open, fixes #52)"
 ```
 
 ---
@@ -307,16 +307,16 @@ Records are grouped in the order of the topic catalog, and numbered within each 
 - record_id: UPR-001
   kind: UPSTREAM
   topic_id: UPR
-  title: "Upstream is batinium/gta-sa-ps2-recompiled (main 7cb1caa); the fork's main is 45bb573 and the filed items are discussion #51, issue #52 and PR #54"
+  title: "Upstream is batinium/gta-sa-ps2-recompiled (main 7cb1caa); the fork's main includes it by a merge commit and the filed items are discussion #51, issue #52 and PR #54"
   status: VERIFIED
   verified_date: 2026-12-18
-  statement: "The upstream project is batinium/gta-sa-ps2-recompiled (default branch main, GPL-3.0) and this fork is aquasock/gta-sa-ps2-recompiled (origin). On 2026-12-18 the fork's main is at 45bb573 (v0.1.2-8-g45bb573) and upstream main at 7cb1caa (v0.1.2-10-g7cb1caa). Release v0.1.2 carries GTA-SA-PS2-Recompiled-0.1.2-Linux-x64.AppImage, -Linux-arm64.AppImage, -Linux-source.zip, -Windows-x64.zip, -macOS.zip, -Android-arm64.apk, ffmpeg-7.1.2.tar.xz, libdwarf-2.2.0.tar.gz, libiconv-1.19.1.tar.gz, recompa.json and SHA256SUMS.txt. Filed from the fork and still open at the end of the session: discussion #51 in the Device Reports category (Linux x86-64, Ubuntu 26.04, i7-14700F, RTX 4070 SUPER), issue #52 ([Setup], the 0.1.2 AppImage size_t build failure) and pull request #54 (fix/ps2_vu1_cstddef -> main, commit 3c89455, fixes #52). Upstream discussions were sparse: one earlier Linux Device Reports post (#50, 2026-12-12, Fedora/RX 9070 XT, 0.1.1)."
-  consequence: "Only the aquasock account is pushed to from this fork (core.md); upstream main and its branches are touched only through pull requests. The fork's main does not include the two upstream commits after 45bb573 until someone syncs it."
+  statement: "The upstream project is batinium/gta-sa-ps2-recompiled (default branch main, GPL-3.0) and this fork is aquasock/gta-sa-ps2-recompiled (origin). On 2026-12-18 the fork's main merges upstream/main at 7cb1caa (v0.1.2-10-g7cb1caa) by a merge commit over the fork's earlier main 02226a1, and upstream main is at 7cb1caa. Release v0.1.2 carries GTA-SA-PS2-Recompiled-0.1.2-Linux-x64.AppImage, -Linux-arm64.AppImage, -Linux-source.zip, -Windows-x64.zip, -macOS.zip, -Android-arm64.apk, ffmpeg-7.1.2.tar.xz, libdwarf-2.2.0.tar.gz, libiconv-1.19.1.tar.gz, recompa.json and SHA256SUMS.txt. Filed from the fork and still open at the end of the session: discussion #51 in the Device Reports category (Linux x86-64, Ubuntu 26.04, i7-14700F, RTX 4070 SUPER), issue #52 ([Setup], the 0.1.2 AppImage size_t build failure) and pull request #54 (fix/ps2_vu1_cstddef -> main, commit 3c89455, fixes #52; its branch is still present in the fork). Upstream discussions were sparse: one earlier Linux Device Reports post (#50, 2026-12-12, Fedora/RX 9070 XT, 0.1.1)."
+  consequence: "Only the aquasock account is pushed to from this fork (core.md); upstream main and its branches are touched only through pull requests. The branch fix/ps2_vu1_cstddef must stay while pull request #54 is open because it is the PR's head; delete it after the PR is merged or closed."
   sources:
     - "gh api / gh issue list / gh pr list / gh api graphql output on 2026-12-18"
-    - "git remotes origin and upstream; git log --oneline; git describe --tags"
-    - "Measurement on this bench 2026-12-18 (core-log entry 1)"
-  verification: "Read from the GitHub API and the local repository on 2026-12-18: discussion #51, issue #52 and pull request #54 were created during this session and returned their URLs; the branch and tag counts came from git describe."
+    - "git remotes origin and upstream; git log --oneline; git describe --tags; git log --merges"
+    - "Measurement on this bench 2026-12-18 (core-log entries 1 and 2)"
+  verification: "Read from the GitHub API and the local repository on 2026-12-18: discussion #51, issue #52 and pull request #54 were created during this session and returned their URLs; the branch and tag counts came from git describe. Revised 2026-12-18 (core-log entry 2): the fork's main was synced with upstream main 7cb1caa by a merge commit, and the branch fix/ps2_vu1_cstddef is still present as the head of open PR #54."
 ```
 
 ---
