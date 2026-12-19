@@ -88,6 +88,9 @@ namespace gtasa::addr
     constexpr uint32_t kFnRequestSpecialModel = 0x002C7EB0u; // CStreaming::RequestSpecialModel(slot model, name, flags) (script command 023C). guestfn: function start; named in src only
     constexpr uint32_t kFnAddPed = 0x001ABD60u; // CPopulation::AddPed(pedType, model, CVector *, makeWander) -> CPed *. guestfn: function start; named in src only
     constexpr uint32_t kFnSetPedInAsDriver = 0x00438A10u; // CTaskSimpleCarSetPedInAsDriver::ProcessPed(task, ped); task +0x10 vehicle, +0x18 warp. guestfn: function start; named in src only
+    // CVehicle flag byte +0x432: bit 0x02 clear = seating the player reports car theft (ProcessPed 0x438C90..0x438CD0: tests the
+    // bit, else sets it and reports crime 6 through 0x22D1B0). Disassembly 2026-12-19.
+    constexpr uint32_t kVehFlags432 = 0x432u, kVehFlag432Taken = 0x02u;
     constexpr uint32_t kFnWorldRemove = 0x0027DF60u; // CWorld::Remove(CEntity *). guestfn: function start; CONFIRMED
     constexpr uint32_t kFnScriptPadState = 0x0030A910u; // CRunningScript::GetPadState(script, pad, button). guestfn: function start; called by 00E1 / 00E2 only, disassembly 2026-12-13
     constexpr uint32_t kFnFrameForAllObjects = 0x0033F018u; // RwFrameForAllObjects(frame, callback, data): object list at frame +0x90. guestfn: function start; disassembly 2026-12-13
@@ -287,6 +290,7 @@ namespace gtasa::addr
     // The front end / pause menu is up (byte, 0 -> 1 when the pause menu opens). guestfn.py: kMenuActive in sa_controls /
     // sa_mapmenu (sa_timing calls it kUserPause).
     constexpr uint32_t kMenuActive = 0x0066BA3Cu;
+    constexpr uint32_t kMenuPage = 0x006FFAB1u; // FrontEndMenuManager's page (a byte): 5 Map (the pause menu opens on it), 0 Stats. Live check, menu tabs
     // CRenderer::ms_fFarClipPlane (float) and the visible entity / LOD list counts. guestfn.py: named in sa_camtrace,
     // sa_drawdist, sa_limits, sa_foliage.
     constexpr uint32_t kFarClipPlane = 0x0066B99Cu, kNumVisible = 0x0066B9A0u, kNumVisibleLods = 0x0066B9A4u;
@@ -457,7 +461,15 @@ namespace gtasa::addr::worldrender // (one namespace for the block: `using names
     {
         using namespace world;
         constexpr uint32_t kFnMalloc = 0x0054D7E0u; // newlib malloc
+        // CPlaceable's matrix links (issue 49), read in InitMatrixArray and the two allocators: a free and a "may be taken back"
+        // list, each a head and a tail link (+0x44 previous, +0x48 next)
+        constexpr uint32_t kFnInitMatrixArray = 0x0025FE20u;
+        constexpr uint32_t kFnRemoveMatrix = 0x002601B0u; // CPlaceable::RemoveMatrix
+        constexpr uint32_t kMatrixFreeHead = 0x007019F0u;
         constexpr uint32_t kFnHeapInit = 0x0010CD50u; // CMemoryHeap::Init(heap, ptr, size, small)
+        // return addresses of the entry info node's operator new (0x232E30) in its only two callers, CPhysical::Add (0x24BB00) and
+        // RemoveAndAdd (0x24BEC0): guestfn's callers and the generated code (issue 49)
+        constexpr uint32_t kRaPhysicalAdd = 0x0024BCC0u, kRaPhysicalRemoveAndAdd = 0x0024C154u;
         // CReferences: who points at which entity, so that the pointers are cleared when it is deleted. Read in the disassembly and checked in
         // the memory of games that had stopped (2026-12-16): 2250 places of 8 bytes {next, address of the pointer}
         constexpr uint32_t kFnVehKindNew = 0x002901D0u; // CPool<CVehicleStructure>::New (pool at $gp + 0x9C4, 0x440 bytes each), called by CVehicleModelInfo::SetClump 0x28D3D0 only; made with 20 places by ovl_fileload 0x894BE4
@@ -650,6 +662,11 @@ namespace gtasa::addr::worldrender
         // a wandering ped looking for somebody to talk to (fn_00458900) asks each neighbour's task, skips a 0, then calls the
         // task's method +0x18 without a check. guestfn: the return address of that first question
         constexpr uint32_t kRaChatNeighbourTask = 0x00458A54u, kTaskTypeMethod = 0x18u;
+        // the same five task slots read for their last sub-task: takes the first non-zero one and tail-calls 0x461CF0, which
+        // calls the task's method +0x10 (the sub-task) down the chain. guestfn: function start, disassembly 2026-12-19
+        constexpr uint32_t kFnSimplestActiveTask = 0x0045FAE0u, kTaskSubTaskMethod = 0x10u, kTaskSlots = 5u;
+        // the slot list starts 4 bytes into CPedIntelligence (callers pass intelligence + 4); +0 of that is its CPed *
+        constexpr uint32_t kIntelTaskSlots = 4u;
     }
     namespace display // was in sa_display.cpp
     {
@@ -1070,8 +1087,9 @@ namespace gtasa::addr::net
     // 0 an ordinary radio, 3 the police's. "Next / previous station pressed?" (pad): called by the tuning alone.
     constexpr uint32_t kRadio = 0x00881940u, kRadioWanted = 0xA9u, kRadioSteps = 0x68u, kRadioAsked = 0x78u, kRadioLast = 0x70u;
     constexpr uint32_t kRadioCarOfs = 0x18B4u, kRadioKind = 0x17u, kFnRadioNext = 0x0024A3A0u, kFnRadioPrevious = 0x0024A3E0u;
-    // CTaskComplexEnterCarAsPassenger (type 0x2C0) and ..AsDriver (0x2C1), disassembly 0x42C640, 0x433890; the vehicle they go to
-    constexpr uint32_t kEnterAsPassengerVtbl = 0x0065FF90u, kEnterAsDriverVtbl = 0x0065FF10u, kEnterVehicle = 0xCu;
+    // CTaskComplexEnterCarAsPassenger (type 700, constructor 0x429DD0) and ..AsDriver (701, 0x429D20); the vehicle they go to (+0xC, stored by
+    // 0x425D60). 0x0065FF90 (type 704) and 0x0065FF10 (705) are the tasks for getting OUT of a car: here by mistake until 2026-12-19
+    constexpr uint32_t kEnterAsPassengerVtbl = 0x00660210u, kEnterAsDriverVtbl = 0x00660250u, kEnterVehicle = 0xCu;
 }
 // ==== [multiplayer] end =======================================================================================================
 

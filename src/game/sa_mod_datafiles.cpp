@@ -293,8 +293,8 @@ namespace gtasa::mods::datafiles
                         isFloat[c] = true;
             }
             const size_t baseRows = p.base->size();
-            size_t converted = 0, rounded = 0;
-            auto convert = [&](const std::vector<std::string> &in, std::string &why) -> std::vector<std::string> {
+            size_t converted = 0, rounded = 0, filled = 0, halved = 0;
+            auto convert = [&](const std::vector<std::string> &in, size_t at, std::string &why) -> std::vector<std::string> {
                 std::vector<std::string> t;
                 if (in.size() == kTcCols)
                     t = in;
@@ -303,6 +303,13 @@ namespace gtasa::mods::datafiles
                     t = in;
                     t.erase(t.begin() + 6, t.begin() + 12); // Amb_bl, Amb_Obj_bl
                     ++converted;
+                }
+                else if (in.size() == kTcCols - 1 && at < baseRows)
+                {
+                    // the last value (DirMult) left out: the PC game reads a row in order and does not mind; the disc's row has it
+                    t = in;
+                    t.push_back(tokens((*p.base)[at].out[0], st).back());
+                    ++filled;
                 }
                 else
                 {
@@ -331,6 +338,15 @@ namespace gtasa::mods::datafiles
                         return {};
                     }
                 }
+                // Alpha1 / Alpha2, the screen filter's strength: full is 127 on the PS2 and 255 in a PC file. A larger value
+                // taken as it is smears the whole picture. A value the disc's own row has stays (two of its rows are higher).
+                const std::vector<std::string> dt = at < baseRows ? tokens((*p.base)[at].out[0], st) : std::vector<std::string>();
+                for (const size_t c : {size_t(40), size_t(44)})
+                    if (const int a = std::atoi(t[c].c_str()); a > 128 && !(c < dt.size() && std::atoi(dt[c].c_str()) == a))
+                    {
+                        t[c] = std::to_string(a / 2);
+                        ++halved;
+                    }
                 return t;
             };
             auto add = [&](size_t w, size_t h, const Row &row) {
@@ -338,7 +354,7 @@ namespace gtasa::mods::datafiles
                 r.key = keyOf(w, h);
                 r.first = r.last = row.line;
                 std::string why;
-                std::vector<std::string> t = convert(row.t, why);
+                std::vector<std::string> t = convert(row.t, w * kTcHours + h, why);
                 if (t.empty())
                     r.refuse = why;
                 else
@@ -398,6 +414,8 @@ namespace gtasa::mods::datafiles
                 refuseAll(std::to_string(rows.size()) + " data rows, the PS2 game reads " + std::to_string(baseRows) + " (23 weathers x 8 hours) and the file has no weather headers to match by");
             if (converted)
                 p.notes.push_back(std::to_string(converted) + " rows converted from the PC layout (" + std::to_string(kTcPcCols) + " columns) to the PS2's " + std::to_string(kTcCols) + ": Amb_bl and Amb_Obj_bl dropped");
+            if (halved)
+                p.notes.push_back(std::to_string(halved) + " screen filter strengths halved (the PC scale is twice the PS2's)");
             if (rounded)
                 p.notes.push_back(std::to_string(rounded) + " whole-number values rounded / limited to 0-255 (the game reads them as integers)");
         }
@@ -745,7 +763,9 @@ namespace gtasa::mods::datafiles
         // ---- stream.ini ----
         // The disc's STREAM.INI, read at start by the INIT.NM overlay: the streaming budget and the post effects. A PC mod's copy
         // holds the PC game's tuning; pe_lightingbasecap 10.35 / pe_lightingbasemult 10.5 (disc 0.35 / 0.4) wash the outdoor
-        // world out to white, and memory / vehicles size the console's own heap. Each key: the disc's value unless in range.
+        // world out to white, pe_leftx / topy / rightx / bottomy 16 (the PC game's own default; disc 8) doubles the screen filter's
+        // offset and draws coloured ghost edges (a blurry picture), and memory / vehicles size the console's own heap. Each key: the
+        // disc's value unless in range.
         std::string extraStreamIni(const Rec &rec, const Rec *)
         {
             struct Range
@@ -754,7 +774,7 @@ namespace gtasa::mods::datafiles
                 double lo, hi;
             };
             static const Range ranges[] = {{"pe_lightchangerate", 0, 0.01}, {"pe_lightingbasecap", 0, 1}, {"pe_lightingbasemult", 0, 1},
-                                           {"pe_leftx", 0, 64}, {"pe_topy", 0, 64}, {"pe_rightx", 0, 64}, {"pe_bottomy", 0, 64},
+                                           {"pe_leftx", 0, 8}, {"pe_topy", 0, 8}, {"pe_rightx", 0, 8}, {"pe_bottomy", 0, 8},
                                            {"pe_bradiosity", 0, 1}, {"def_brightness_ntsc", 0, 512}, {"def_brightness_pal", 0, 512}};
             if (rec.key == "memory" || rec.key == "devkit_memory" || rec.key == "vehicles")
                 return "a PC setting for memory / loaded cars (the port sets the model memory itself)";

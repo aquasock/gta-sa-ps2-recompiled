@@ -85,6 +85,7 @@ namespace settings::layout
             RL("presets.balanced", "Graphics", "Presets", "Balanced look"),
             AL("graphics.model_memory_auto", "Graphics", "Memory", "Grow model memory when needed"),
             AL("display.gpu", "Graphics", "Hardware", "Graphics card"),
+            A("display.renderer", "Graphics", "Hardware"), // [sa] builds with more than one renderer (Windows with Vulkan)
 
             // ---- Audio ----
             RL("audio.volume", "Audio", "Volume", "Volume"),
@@ -156,8 +157,6 @@ namespace settings::layout
             R("touch.scale", "Controls", "Touch"),
             R("touch.opacity", "Controls", "Touch"),
             R("touch.style", "Controls", "Touch"),
-            R("touch.icons", "Controls", "Touch"), // [sa] TOUCHICONS
-            R("touch.icons_import", "Controls", "Touch"),
             R("touch.haptics", "Controls", "Touch"),
             R("touch.stick_float", "Controls", "Touch"),
             R("touch.look", "Controls", "Touch camera"),
@@ -169,10 +168,13 @@ namespace settings::layout
             R("touch.edit", "Controls", "Touch layout"),
             R("touch.reset", "Controls", "Touch layout"),
             R("touch.layout", "Controls", "Touch layout"),
+            R("touch.icons", "Controls", "Touch layout"), // [sa] TOUCHICONS
+            R("touch.icons_import", "Controls", "Touch layout"),
             R("touch.top_scale", "Controls", "Touch layout"),
             R("touch.top_opacity", "Controls", "Touch layout"),
             R("controls.keymap_page", "Controls", "Menu keys"),
             R("controls.menu_key", "Controls", "Menu keys"),
+            R("controls.map_key", "Controls", "Menu keys"),
             R("controls.trainer_key", "Controls", "Menu keys"),
             R("controls.quicksave_key", "Controls", "Menu keys"),
             R("controls.quickload_key", "Controls", "Menu keys"),
@@ -206,6 +208,7 @@ namespace settings::layout
             R("vehicles.light_glow", "Gameplay", "Vehicles"),
             R("vehicles.fog_lights", "Gameplay", "Vehicles"),
             R("mods.hot_reload_world", "Gameplay", "Mods"), // [sa] data mods are read again while playing
+            R("mods.fonts", "Gameplay", "Mods"),
             A("trainer.lock_weather", "Gameplay", "Trainer state"),
             A("trainer.lock_time", "Gameplay", "Trainer state"),
             A("trainer.no_fade", "Gameplay", "Trainer state"),

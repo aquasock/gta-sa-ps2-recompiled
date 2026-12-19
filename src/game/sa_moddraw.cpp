@@ -620,12 +620,14 @@ namespace sa::moddraw
             bool wheelConv = false;   // [sa] wheelpc: a shared wheel whose PC frame hangs below a wheel dummy
             Mat wheelLocalInv;        // [sa] wheelpc: inverse of the PC "wheel" frame's local matrix (the PC game ignores it)
             std::vector<int> instances; // [sa] WHEELZ bogies: extra geometry entries, further rest poses the game draws this geometry at
+            float spin[3] = {0, 0, 0}; // [sa] a bike wheel whose mesh is not centred on its frame: the mesh's centre, turned about
         };
         struct WheelDummy
         {
             Mat ps2, pc; // rest poses of wheel_lf_dummy ... in both models (pc = ps2 when the PC model has none)
             int geom = -1; // a PC model with a wheel of its own per dummy (wheel_lf ...): its extra geometry entry
             Mat pcParentLin; // [sa] wheelpc: the linear part (no translation) of the PC dummy's parent frame (scalerf, wscale_rf ...)
+            bool ownOnce = false; // [sa] a corner mesh beside the shared wheel (below): drawn once, not again as the inner of a double wheel
             bool pcLacks = false; // [sa] multiwheel: the PC file has no frame of this name while it has other wheel dummies (no wheel drawn here)
         };
         struct SlotDef
@@ -797,6 +799,25 @@ namespace sa::moddraw
         std::atomic<uint64_t> g_kneeDraws{0};
         int g_lightLogLeft = 0;
         std::vector<std::string> g_lightLog;
+        // the middle of a round wheel mesh across its axle (local x): y and z of its box, when that is off the mesh's origin.
+        // The console turns the wheel about the origin, so such a mesh went round in a circle (the Batpod's rear: 7 cm)
+        void axleCentre(const Geometry &g, float *out)
+        {
+            if (g.positions.size() < 9)
+                return;
+            float lo[3], hi[3];
+            for (int c = 0; c < 3; ++c)
+                lo[c] = hi[c] = g.positions[size_t(c)];
+            for (size_t i = 3; i + 2 < g.positions.size(); i += 3)
+                for (int c = 0; c < 3; ++c)
+                {
+                    lo[c] = std::min(lo[c], g.positions[i + size_t(c)]);
+                    hi[c] = std::max(hi[c], g.positions[i + size_t(c)]);
+                }
+            const float y = 0.5f * (lo[1] + hi[1]), z = 0.5f * (lo[2] + hi[2]), dy = hi[1] - lo[1], dz = hi[2] - lo[2];
+            if (std::fabs(dy - dz) < 0.1f * std::max(dy, dz) && std::hypot(y, z) > 0.01f)
+                out[1] = y, out[2] = z;
+        }
         bool isNumberedWheel(const std::string &n)
         {
             if (n.size() < 6 || n.compare(0, 5, "wheel") != 0)
@@ -1354,6 +1375,11 @@ namespace sa::moddraw
                         return static_cast<int>(j);
                 return -1;
             };
+            // [sa] such a bike with only a token front wheel mesh (wheel_front_org under half the rear's size): the wheel seen is
+            // part of the body, so the front forks stay with the body too (turned with the handlebars they swung away from it)
+            const int frontW = pcAtomicOf("wheel_front_org"), rearW = pcAtomicOf("wheel_rear_org");
+            auto meshRadius = [&](int j) { return m->pc.geometries[size_t(m->pc.atomics[size_t(j)].geometry)].sphere[3]; };
+            const bool frontInBody = frontW >= 0 && rearW >= 0 && meshRadius(frontW) < 0.5f * meshRadius(rearW);
             auto alias = [&](const std::string &n) {
                 int j = pcAtomicOf(n);
                 if (j < 0 && n == "chassis")
@@ -1362,6 +1388,11 @@ namespace sa::moddraw
                     j = pcAtomicOf("bodyshell");
                 if (j < 0 && n == "chassis_vlo")
                     j = pcAtomicOf("body_vlo");
+                // [sa] the mesh on a sibling named <part>_org, the part's own frame left empty (PC bikes: chassis_org,
+                // forks_front_org, wheel_rear_org ...). Before: nothing matched, the disc bike was drawn with its parts pulled to
+                // the PC file's places (a gap in front of the rear wheel)
+                if (j < 0 && m->pc.findFrame(n) >= 0 && !(n == "forks_front" && frontInBody))
+                    j = pcAtomicOf(n + "_org");
                 if (j < 0 && n == "wheel") // one wheel of another name (wheel001, wheel_new, a lone wheel_rf)
                 {
                     int found = -1, count = 0;
@@ -1529,7 +1560,7 @@ namespace sa::moddraw
                 GeomMap &g = m->geoms[size_t(a.geometry)];
                 if (pj < 0)
                 {
-                    if (pcChassis && g.pcAtomic < 0 && hideMode && !keepConsolePart(f2name))
+                    if (pcChassis && g.pcAtomic < 0 && hideMode && (!keepConsolePart(f2name) || (frontInBody && f2name == "forks_front")))
                     {
                         g.hide = true;
                         m->notes.push_back("console part hidden (the PC model has none): " + f2.name);
@@ -1565,6 +1596,8 @@ namespace sa::moddraw
                     g.fallback = mul(inverse(f2.ltm), f1.ltm); // the PC part's rest pose relative to the console part's
                 }
                 g.parts.push_back(Part{pj, mul(inverse(g.pcRef), f1.ltm)});
+                if (f2name == "wheel_front" || f2name == "wheel_rear")
+                    axleCentre(m->pc.geometries[size_t(m->pc.atomics[size_t(pj)].geometry)], g.spin);
                 if (f2.name == "chassis")
                 {
                     m->chassisGeom = a.geometry;
@@ -1703,6 +1736,27 @@ namespace sa::moddraw
                                     m->notes.push_back("console wheel drawn as the PC model's own wheel at each dummy");
                                 }
                             }
+                        }
+                    // [sa] a mesh named for its corner below that dummy, of tyre size, beside the one shared "wheel" (a front left
+                    // wheel, a pair of rear tyres of its own): that corner's wheel, turning with it. Before: the shared wheel there
+                    // too, and this mesh hung still on the chassis (switch: multiwheel)
+                    if (multiOn && pf >= 0 && ps2Wheel >= 0 && w.geom < 0 && m->geoms[size_t(ps2Wheel)].sharedWheel)
+                        for (size_t j = 0; j < m->pc.atomics.size() && w.geom < 0; ++j)
+                        {
+                            const Frame &pfr = m->pc.frames[size_t(m->pc.atomics[j].frame)];
+                            auto radius = [&](int atomic) { return m->pc.geometries[size_t(m->pc.atomics[size_t(atomic)].geometry)].sphere[3]; };
+                            if (pfr.parent != pf || pfr.name != own || radius(static_cast<int>(j)) < 0.85f * radius(m->geoms[size_t(ps2Wheel)].pcAtomic))
+                                continue;
+                            GeomMap v;
+                            v.pcAtomic = static_cast<int>(j);
+                            v.ps2Ltm = f.ltm;
+                            v.pcRef = pfr.ltm;
+                            v.fallback = Mat{};
+                            v.parts.push_back(Part{static_cast<int>(j), Mat{}});
+                            w.geom = static_cast<int>(m->geoms.size());
+                            w.ownOnce = true;
+                            m->geoms.push_back(std::move(v));
+                            m->notes.push_back("wheel of its own at " + f.name + ": " + pfr.name);
                         }
                     m->wheels.push_back(w);
                     m->wheelNames.push_back(f.name);
@@ -2042,14 +2096,16 @@ namespace sa::moddraw
                     if (m.world)
                     {
                         // [sa] world objects: the prelit day colour and SA's night colour (extra vertex colours); a model
-                        // without them gets a plain light from above (brighter on top, darker at night)
+                        // without them gets a plain light from above (brighter on top, darker at night). As dim as the console's
+                        // own prelight: the program halves it and adds the ambient, and 150..220 drew such a model (a PC house
+                        // with its hill) twice as bright as the ground around it
                         uint8_t day[4], night[4];
                         if (g.prelit.size() >= size_t(v + 1) * 4)
                             std::memcpy(day, &g.prelit[size_t(v) * 4], 4);
                         else
                         {
                             const float up = std::max(0.0f, o[8]);
-                            const uint8_t lv = static_cast<uint8_t>(std::clamp(150.0f + 70.0f * up, 0.0f, 255.0f));
+                            const uint8_t lv = static_cast<uint8_t>(std::clamp(80.0f + 40.0f * up, 0.0f, 255.0f));
                             day[0] = day[1] = day[2] = lv;
                             day[3] = 255;
                         }
@@ -5438,6 +5494,17 @@ namespace sa::moddraw
             return best < 1.6f;
         }
 
+        // how many times a part is drawn for one car: the shared wheel once per wheel dummy and once more per rear dummy (double
+        // wheels: the game draws two there; four wheels' worth dropped the left rear pair), WHEELZ bogies once per place
+        int drawsAllowed(const Model &m, const GeomMap &gm)
+        {
+            if (!gm.sharedWheel)
+                return 1 + static_cast<int>(gm.instances.size());
+            const auto rear = std::count_if(m.wheelNames.begin(), m.wheelNames.end(),
+                                            [](const std::string &n) { return n.rfind("wheel_lb", 0) == 0 || n.rfind("wheel_rb", 0) == 0; });
+            return std::max(1, static_cast<int>(m.wheels.size() + rear));
+        }
+
         // T for drawAtomic: the console part's object space -> its PC vertex space, from the part's pose relative to the chassis
         Mat placed(const Model &m, const GeomMap &gm, const Mat &rel, int *geom = nullptr)
         {
@@ -5490,8 +5557,15 @@ namespace sa::moddraw
                 g_skipAtomic = true;
                 g_multiWheelSkips.fetch_add(1, std::memory_order_relaxed);
             }
+            // [sa] a double-wheel car (handling flag): the game draws a second, inner wheel at each rear corner; a corner mesh of
+            // the PC model's own is that corner whole (a pair of tyres), as the PC game renders it once
+            if (dummy && dummy->ownOnce && std::fabs(live.pos[0]) < std::fabs(dummy->ps2.pos[0]) - 0.25f)
+                g_skipAtomic = true;
             Mat delta = mul(inverse(ps2Rest), live);  // the game's motion of the part from its rest pose
             const Mat rawDelta = delta;
+            if (gm.spin[1] != 0.0f || gm.spin[2] != 0.0f) // [sa] turned about the mesh's centre, not its frame's origin
+                for (int k = 0; k < 3; ++k)
+                    delta.pos[k] += gm.spin[k] - (delta.right[k] * gm.spin[0] + delta.up[k] * gm.spin[1] + delta.at[k] * gm.spin[2]);
             if (dummy && dummy->geom >= 0)
             {
                 // the PC model's own wheel of this dummy, modelled for its side: without the half turn the game gives the
@@ -5554,8 +5628,16 @@ namespace sa::moddraw
                 std::snprintf(t, sizeof(t), "part placement: geom %d live pos %.2f %.2f %.2f right %.2f %.2f %.2f up %.2f %.2f %.2f ps2Rest pos %.2f %.2f %.2f right %.2f %.2f %.2f up %.2f %.2f %.2f",
                               gm.pcAtomic, live.pos[0], live.pos[1], live.pos[2], live.right[0], live.right[1], live.right[2], live.up[0], live.up[1], live.up[2],
                               ps2Rest.pos[0], ps2Rest.pos[1], ps2Rest.pos[2], ps2Rest.right[0], ps2Rest.right[1], ps2Rest.right[2], ps2Rest.up[0], ps2Rest.up[1], ps2Rest.up[2]);
+                std::string line = t;
+                if (gm.spin[1] != 0.0f || gm.spin[2] != 0.0f) // where the mesh's middle ends up (it must stand still as it turns)
+                {
+                    float at[3];
+                    apply(pcLive, gm.spin, at);
+                    std::snprintf(t, sizeof(t), " axle %.3f %.3f %.3f turn %.1f", at[0], at[1], at[2], std::atan2(delta.up[2], delta.up[1]) * 57.29578f);
+                    line += t;
+                }
                 std::lock_guard<std::mutex> lock(g_statMutex);
-                g_trace.push_back(t);
+                g_trace.push_back(line);
             }
             return mul(inverse(live), pcLive);              // in the console part's object space
         }
@@ -5691,7 +5773,7 @@ namespace sa::moddraw
                         keep.push_back(std::move(w));
                         continue;
                     }
-                    const int allowedW = gm.sharedWheel ? std::max<int>(1, int(m->wheels.size())) : 1 + int(gm.instances.size()); // [sa] WHEELZ bogies
+                    const int allowedW = drawsAllowed(*m, gm);
                     if (doneW[w.geom]++ >= allowedW)
                     {
                         auditEvt(g_car.hasState ? g_car.state.addr : 0u, m, w.geom, 'X');
@@ -5827,7 +5909,7 @@ namespace sa::moddraw
             }
             // a part after its chassis (each geometry once a car; the console wheel once per wheel dummy)
             const GeomMap &gm = m->geoms[size_t(p.geom)];
-            const int allowed = gm.sharedWheel ? std::max<int>(1, int(m->wheels.size())) : 1 + int(gm.instances.size()); // [sa] WHEELZ bogies
+            const int allowed = drawsAllowed(*m, gm);
             if (g_car.model == m && g_car.seen[p.geom] < allowed)
             {
                 Mat rel;
@@ -5882,7 +5964,7 @@ namespace sa::moddraw
                     {
                         // [sa] a console atomic split into several marks (a mesh another model shares) came here once per mark
                         // and drew the whole PC part each time: one draw per part and car
-                        const int allowedC = cg.sharedWheel ? std::max<int>(1, int(c.model->wheels.size())) : 1 + int(cg.instances.size()); // [sa] WHEELZ bogies
+                        const int allowedC = drawsAllowed(*c.model, cg);
                         if (c.seen[geom] >= allowedC)
                         {
                             // [sa] newerwait (EXPERIMENT, off by default: SA_MODDRAW_NEWERWAIT=1 / `moddraw newerwait on`): the

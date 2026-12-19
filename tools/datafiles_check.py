@@ -144,6 +144,16 @@ def test_timecyc(r):
     check(out2 == out, "timecyc pc layout: the converted file equals the ps2-layout merge")
     check(any("converted" in n and "58" in n for n in notes), "timecyc pc layout: a conversion note")
     check(all(len(l.split()) == 52 for l in out2.decode().splitlines() if l.strip() and not l.startswith("//")), "timecyc output: 52 columns a row")
+    # a row with the last value (DirMult) left out: the disc's row has it
+    cut = mod.decode().splitlines()
+    k = [i for i, l in enumerate(cut) if l.strip() and not l.startswith("//")]
+    cut[k[4]] = " ".join(cut[k[4]].split()[:-1])
+    info, outc, notes = r.run("DATA/TIMECYC.DAT", base, [("cut", ("\n".join(cut) + "\n").encode())])
+    check(info.get("changed") == 1 and info.get("misfits") == 0 and outc == out, "timecyc: a 51-value row gets the disc's last value (%s)" % info)
+    # a PC file's screen filter strength (column 41: full is 255 on PC, 127 on the PS2) is halved
+    info, out_a, notes = r.run("DATA/TIMECYC.DAT", base, [("a", edit_row(base, 0, 4, 40, "255"))])
+    row = [l for l in out_a.decode().splitlines() if l.strip() and not l.startswith("//")][4].split()
+    check(row[40] == "127" and any("halved" in n for n in notes), "timecyc: a filter strength of 255 becomes 127 (%s)" % row[40])
     # rows that would break the PS2 reader
     bad = base.decode().splitlines()
     k = [i for i, l in enumerate(bad) if l.strip() and not l.startswith("//")]
@@ -211,9 +221,8 @@ def test_stream_ini(r):
     pc = (b"memory\t\t99999\r\ndevkit_memory\t99999\r\nvehicles\t12564\r\npe_lightchangerate\t10.0005\r\npe_lightingbasecap\t10.35\r\n"
           b"pe_lightingbasemult\t10.5\r\npe_leftx\t16\r\npe_topy\t\t16\r\ndontbuildpaths\r\n")
     info, out, notes = r.run("STREAM.INI", STREAM_DISC, [("pc", pc)])
-    check(info.get("misfits") == 6 and info.get("changed") == 2, "stream.ini: six PC values refused, two border sizes applied (%s)" % info)
-    check(out == STREAM_DISC.replace(b"pe_leftx\t8", b"pe_leftx\t16").replace(b"pe_topy\t\t8", b"pe_topy\t\t16"),
-          "stream.ini: the disc's memory and lighting lines stay, lines the mod leaves out too")
+    check(info.get("misfits") == 8 and info.get("changed") == 0, "stream.ini: all eight PC values refused (%s)" % info)
+    check(out in (None, STREAM_DISC), "stream.ini: the disc's memory, lighting and border lines stay, lines the mod leaves out too")
     mild = STREAM_DISC.replace(b"basemult\t0.4", b"basemult\t0.6")
     info, out, _ = r.run("STREAM.INI", STREAM_DISC, [("a", mild)])
     check(info.get("misfits") == 0 and info.get("changed") == 1 and out == mild, "stream.ini: a lighting value in range is applied (%s)" % info)

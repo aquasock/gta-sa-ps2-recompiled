@@ -55,7 +55,7 @@ Dropping a file on the game window still works on a computer, and `mods install 
 
 With a data home set (`src/util/sa_home.h`) the desktop folder is that home's `data/mods`; `SA_MODS_DIR` / `mods_dir=` override everywhere.
 
-**Mod packs and the progress of a big install.** The launcher's **Mods > Mod packs** page walks through a big pack: get it from the
+**Mod packs and the progress of a big install.** The launcher's **Mods > Catalogue** page walks through a big pack: get it from the
 author's page (we never host or download it), choose the file, install. **Mods > Catalogue** does the same for single mods. What it knows about a pack is a small recipe
 ([MOD_PACKS.md](MOD_PACKS.md)). `python3 tools/mods.py install FILE --progress json` prints `@sa` lines with real numbers: a
 `stage` (`check`, `space`, `unpack`, `sort`, `finish`) and `progress` lines with `bytes_done` / `bytes_total`, `mods_done` /
@@ -86,7 +86,7 @@ with a file over the limits ("What the installer does") is left out whole with t
 at the top or one or two wrapper folders down. A folder of a pack that holds its own `.img` next to sub folders stays one mod. The
 in-game installer and the phone installer (C++) follow the same rules (`python3 tools/mods_parity_check.py`). Test: `python3 tools/mods_gamefolder_check.py`. What the pack's parts do here: [MOD_INDEX.md](MOD_INDEX.md) "Packs".
 
-**Script access:** a mod with CLEO scripts may change the game's script variables (`cleo_globals`) without being asked. To take it back, open the mod and press **Revoke script access** (in the game: the mod's details, **A**; `mods deny NAME`; `python3 tools/mods.py revoke NAME`): `modmanager.ini [allow]` then holds `no_globals` for it. **Allow script access** gives it again. The other permissions (`cleo_any`, `cleo_memory`, `native_any`) are never given by default. `SA_MODS_ALLOW=0` = the old rule, only `mod.ini`.
+**Script access:** a mod with CLEO scripts may change the game's script variables (`cleo_globals`) without being asked. To take it back, open the mod, then **Settings**, and press **Revoke script access** (in the game: the mod's details, **A**; `mods deny NAME`; `python3 tools/mods.py revoke NAME`): `modmanager.ini [allow]` then holds `no_globals` for it. **Allow script access** gives it again. The other permissions (`cleo_any`, `cleo_memory`, `native_any`) are never given by default. `SA_MODS_ALLOW=0` = the old rule, only `mod.ini`.
 
 ## How SA modding normally works, and how this differs
 
@@ -389,7 +389,7 @@ both the mod and the game react to a clashing key. To move the mod off a key, ch
 ### Changing a mod's keys (F5 > Mods > the mod > Keys)
 Some mods have their own keys. **You can pick another key** (or pad buttons) for any of them, per mod, without touching the mod's files.
 
-**What you do.** F5 > Mods > the mod > **Keys** (also listed for every mod on **Mod keys**). Each row is a key a script of the mod asks for:
+**What you do.** F5 > Mods > the mod > **Keys** (also listed for every mod on **Mod keys**; on the Mod Bay card page: **K**, or R3 > **Keys** on a controller). Each row is a key a script of the mod asks for:
 the key as the script names it, a line with what the mod itself says about it (its `mod.ini` `keys =` text, an ini setting, a line of its
 readme that names the key; otherwise "not named by the mod"), and marks: **CHANGED**, **clash** / **game key** / **2 mods** (in words on the key's
 page: "Also used by: Horn"), **seen** / **guess**. A key that clashes has a **Choose another key** row right under it: press Enter, then the key you
@@ -579,6 +579,10 @@ Files that match nothing are listed in the log and ignored. Not treated as game 
 `readme*`, `*.lua`, and the `scripts/` and `save/` folders of a mod. Files directly in `mods/` and folders whose name
 starts with `.` are not mods (a folder named `modloader` is an alias: its sub folders are mods) (`.cache` is used by the game, see below).
 
+**A mod's letters can be switched off.** Settings (F2) > Gameplay > Mods > **Mod fonts** (on by default; applies at the
+next start): off, no mod replaces `fonts.txd` and the game's own text stays. The rest of each mod loads as before. A mod's
+own `data/fonts.dat` (letter widths) still applies.
+
 ## Load order and priorities
 
 Every mod has a priority from 1 to 100 (default 50); a higher priority wins over a lower one, 0 turns the mod off.
@@ -631,7 +635,7 @@ file is always the base (`merge=0` does not apply to these). `SA_MODS_DATAFILES=
 
 | File | Key | PS2 vs PC | What the loader does |
 |---|---|---|---|
-| `timecyc.dat`, `timecycp.dat` | weather x hour (row n = weather n/8, hour n%8) | console row: 52 values; PC row: 58 (`Amb_bl` and `Amb_Obj_bl`, 3 values each after `Amb` and `Amb_Obj`, are PC only). 23 weathers x 8 hours both | 58 columns: the 6 PC-only values are dropped, the row is merged; 52: as it is; other counts: refused. Integer columns are rounded and limited to 0-255 (the console reads them with `%d`, a `22.0` would shift the rest of the row), a non-number refuses the row. A file with fewer rows is matched by its `//// WEATHER_NAME` headers (8 rows each); without headers, or with the 24-hour layout (552 rows, needs a PC plug-in), refused as a whole. Both tables are the same layout |
+| `timecyc.dat`, `timecycp.dat` | weather x hour (row n = weather n/8, hour n%8) | console row: 52 values; PC row: 58 (`Amb_bl` and `Amb_Obj_bl`, 3 values each after `Amb` and `Amb_Obj`, are PC only). 23 weathers x 8 hours both | 58 columns: the 6 PC-only values are dropped, the row is merged; 52: as it is; 51 (the last value, `DirMult`, left out): the disc row's is added; other counts: refused. Integer columns are rounded and limited to 0-255 (the console reads them with `%d`, a `22.0` would shift the rest of the row), a non-number refuses the row. A file with fewer rows is matched by its `//// WEATHER_NAME` headers (8 rows each); without headers, or with the 24-hour layout (552 rows, needs a PC plug-in), refused as a whole. Both tables are the same layout. The screen filter strengths (Alpha1, Alpha2) above 128 are halved: full is 255 on PC, 127 on the PS2 |
 | `ped.dat` | ped type | same layout | a type's `Hate / Dislike / Like / Respect` lines replace the disc's when they differ; a relation to a type the disc's file does not name, or a new type, is refused (the game reads a fixed list in order) |
 | `pedgrp.dat`, `cargrp.dat` | the group's `# POPCYCLE_GROUP_...` comment (position if a line has none) | same layout; the PC game has the same groups | names that are no model of the game (peds: `peds.ide` of the disc; cars: the merged `vehicles.ide`) are left out, a group with none left is refused, at most 32 names a group |
 | `pedstats.dat` | `STAT_` name | same: name + 10 values | other column count refused, new names refused |
@@ -641,7 +645,7 @@ file is always the base (`merge=0` does not apply to these). `SA_MODS_DATAFILES=
 | `popcycle.dat` | zone, Weekday / Weekend, row | same layout | rows replace the disc's; 22-25 numbers a row accepted, other counts / non-numbers refused |
 | `plants.dat`, `procobj.dat`, `shopping.dat`, `statdisp.dat` | surface + plant definition; surface + object; section path + item; stat + condition + occurrence | same layout | changed lines replace the disc's, other column counts and new lines refused |
 | `animgrp.dat` | group name | same layout | the animation names of a group replace the disc's; another file name, type or animation count refused |
-| `stream.ini` (in the disc's root) | setting name | the PC game's copy holds PC tuning under the same names | a changed setting counts only in range: `pe_lightchangerate` 0 to 0.01, `pe_lightingbasecap` and `pe_lightingbasemult` 0 to 1 (disc 0.35 and 0.4; a pack's 10.35 and 10.5 turned the outdoor world white), border sizes 0 to 64, `pe_bRadiosity` 0 or 1, `def_brightness_*` 0 to 512. `memory`, `devkit_memory` and `vehicles` always stay the disc's (the port has its own model memory setting) |
+| `stream.ini` (in the disc's root) | setting name | the PC game's copy holds PC tuning under the same names | a changed setting counts only in range: `pe_lightchangerate` 0 to 0.01, `pe_lightingbasecap` and `pe_lightingbasemult` 0 to 1 (disc 0.35 and 0.4; a pack's 10.35 and 10.5 turned the outdoor world white), border sizes 0 to 8 (disc 8; the PC game's 16 doubles the blur offset), `pe_bRadiosity` 0 or 1, `def_brightness_*` 0 to 512. `memory`, `devkit_memory` and `vehicles` always stay the disc's (the port has its own model memory setting) |
 | `water.dat`, `water1.dat`, `decision/allowed/*.ped|.grp` | whole file | the console's `water.dat` / decision files are compiled tables (`data values2:`); the PC `water.dat` is a text quad table (`processed`) | the mod's file is used only when it starts like the disc's; the PC `water.dat` is refused (not converted) |
 
 Not on the disc, so a mod's copy matches no file and is listed as unmatched ("matches no file of the disc"): `particle.cfg`,
@@ -979,6 +983,9 @@ the last before the game sees them; a file that fails is not used (the disc's fi
   no collision. `COL3` / `COL4` entries (most PC map and object mods) are rewritten as `COL2` - the same spheres, boxes,
   vertices, face groups and faces, without the PC shadow mesh. `COLL` / `COL2` entries are kept as they are. The report:
   `23 of 23 entries converted from COL3 to COL2 (shadow mesh dropped)`.
+- Every face has a light value that lights what stands on it. Map editors often leave it 0 on every face, and CJ is then drawn
+  almost black there. An entry whose faces are **all** 0 gets a normal value (day 15, night 2); an entry with any lit face is
+  left as written. `SA_MODS_COL_LIGHT=0`: as written.
 - Loose vehicle collision files (`hunter.col`, `rcbaron.col` in vehicle packs) match no disc file: the game takes a
   vehicle's collision from its model, on PC as on the console, so they are listed as unmatched.
 
@@ -1025,6 +1032,9 @@ mods/
 - A replacement may have any size and need not be square: the game's texture coordinates are mapped onto it. Its alpha is
   used as it is (the game decides whether a texture is drawn with alpha). Loose images win over a PC dictionary's texture of
   the same name; between mods the usual priorities apply.
+- **Font sheets** (`font1`, `font2` of `fonts.txd`): many PC packs draw only the letters. A cell the mod leaves blank keeps
+  the game's own glyph, so digits, punctuation and accents do not go missing (`SA_FONT_FILL=0`: the sheet as it is). Glyph
+  widths stay the game's (the mod's `fonts.dat` is not read). More in [LANGUAGES.md](LANGUAGES.md).
 - A loose image without any see-through pixel is not used for a disc texture that has see-through parts (more than 2 % of
   its pixels, e.g. HUD icons, tattoos, fences): such files are pictures that only share a texture's name (a CLEO pack's
   tool folder has `fist.png`, `m4icon.png` ... with a white background, which drew opaque squares behind the HUD weapon
