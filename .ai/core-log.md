@@ -422,3 +422,187 @@ None.
 - User Test: N/A
 
 ---
+
+## 11 COMMIT Unreleased 2026-12-19T10:48:58-07:00
+
+#### Coming From:
+
+Unreleased 5a84550
+
+#### Purpose:
+
+Merge upstream main 4de4253 into the fork's main and delete the two contribution branches that are no longer needed.
+
+#### Outcome:
+
+`git merge --no-edit upstream/main` merged upstream's 18 commits (526a24b..4de4253, including PR #59's merge b9dbc1c, `9b465d8`'s liburing AppImage fix, the 0.1.3 VERSION/NEWS bump and the Project Props and Mods page work) into fork `main` at merge commit `08f3a21` over `5a84550`, 155 files changed; the only conflict was an add/add in `tests/tools/test_appimage_glibc.py` where the fork's two separate tests met upstream `fbe5fdc`'s single loop, resolved by taking upstream's version, and `python3 -m unittest tests/tools/test_appimage_glibc.py -v` passed 4 tests. `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates on the merged tree (upstream added `package_paths`, 24 CMake files, 0 problems; `docs`: 1488 links and mentions, 0 broken; `pack_abi`: `c91e44be5dd8e24e`), `git push origin main` pushed `08f3a21`, and `git branch -d fix/appimage-glibc-check`, `git branch -D fix/ps2_vu1_cstddef` and `git push origin --delete fix/ps2_vu1_cstddef fix/appimage-glibc-check` deleted both branches so that `git ls-remote --heads origin` lists only `refs/heads/main`. `python3 tools/build.py` rebuilt `build/sa` from the merged source in 148 steps and 49 s (`[build] ok: build/sa (optimised: ThinLTO + profile-guided)`, 316,067,960 bytes, version 0.1.3, commit `08f3a21`), and the operator played it through the next mission, saved to the memory card (`2  Ryder.b` in `~/.local/share/GTASARecomp/SA/mc0/BASLUS-20946GTA50000`, plus quicksaves `mission-20261219-104719.sav` and `auto-20261219-104723.sav`), and exited cleanly at 430 s (`[trainer] Quit the game: done`, `[run] window close requested`), reporting it played perfect; the run log is `build/logs/game-20261219-104048.log`. `.ai/core-reference.md` revised REP-001 for the 13-gate set and UPR-001 for the merge and deleted branches; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry eleven of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+Await the maintainer's response on issue #52 and the final 0.1.3 release; the issue #58 palm and tree flicker investigation from entry 8 remains open.
+
+#### Files Modified:
+
+- CMakeLists.txt
+- CONTRIBUTING.md
+- NEWS
+- VERSION
+- docs/ACHIEVEMENTS.md
+- docs/AGENT_MODDING.md
+- docs/CONTROLS.md
+- docs/HELPERS.md
+- docs/ICON_PACKS.md
+- docs/IOS.md
+- docs/LANGUAGES.md
+- docs/LAUNCHER.md
+- docs/MODS.md
+- docs/MODS_MAPS.md
+- docs/MOD_CATALOGUE.md
+- docs/MOD_INDEX.md
+- docs/MOD_PACKS.md
+- docs/MULTIPLAYER.md
+- docs/PERFORMANCE.md
+- docs/PRIVACY.md
+- docs/PS2RECOMP_PATCHES.md
+- docs/RELEASING.md
+- docs/SETTINGS.md
+- launcher/CMakeLists.txt
+- launcher/data/mods/gta-dark-knight-begins.json
+- launcher/data/mods/project-props.json
+- launcher/lang/de.lang
+- launcher/lang/en.lang
+- launcher/lang/es.lang
+- launcher/lang/fr.lang
+- launcher/lang/id.lang
+- launcher/lang/it.lang
+- launcher/lang/pl.lang
+- launcher/lang/pt-BR.lang
+- launcher/lang/ru.lang
+- launcher/lang/tr.lang
+- launcher/model/mod_packs.cpp
+- launcher/model/mod_packs.h
+- launcher/model/mod_packs_data.h
+- launcher/model/tasks.h
+- launcher/model/tasks_core.cpp
+- launcher/model/tasks_update.cpp
+- launcher/screens/mod_keys.cpp
+- launcher/screens/mod_keys.h
+- launcher/screens/mod_packs.cpp
+- launcher/screens/mod_packs.h
+- launcher/screens/mod_profiles.cpp
+- launcher/screens/mod_profiles.h
+- launcher/screens/mods.cpp
+- site/catalogue.json
+- src/game/sa_achievements_tables.h
+- src/game/sa_addr.h
+- src/game/sa_controls.cpp
+- src/game/sa_fontfill.h
+- src/game/sa_imgtxd.h
+- src/game/sa_keymap.cpp
+- src/game/sa_limits.cpp
+- src/game/sa_limits.h
+- src/game/sa_mapcol.cpp
+- src/game/sa_mapmenu.cpp
+- src/game/sa_mapmenu.h
+- src/game/sa_mapmods.cpp
+- src/game/sa_menu_tabs.cpp
+- src/game/sa_menu_tabs.h
+- src/game/sa_mod_datafiles.cpp
+- src/game/sa_mod_install.cpp
+- src/game/sa_modconv.cpp
+- src/game/sa_modconv.h
+- src/game/sa_moddraw.cpp
+- src/game/sa_modkeys.cpp
+- src/game/sa_modkeys_files.h
+- src/game/sa_modmgr_ui.cpp
+- src/game/sa_mods.cpp
+- src/game/sa_mods.h
+- src/game/sa_mods_merge.cpp
+- src/game/sa_net.cpp
+- src/game/sa_newids.cpp
+- src/game/sa_popscale.h
+- src/game/sa_population.cpp
+- src/game/sa_spawnguard.cpp
+- src/game/sa_texmod.cpp
+- src/game/sa_texmod.h
+- src/game/sa_timing_scriptcam.cpp
+- src/game/sa_toolkeys.cpp
+- src/game/sa_touch.cpp
+- src/game/sa_trainer.cpp
+- src/game/sa_trainer.h
+- src/game/sa_trainer_menu.inc
+- src/game/sa_vk.h
+- src/game/sa_wideids.h
+- src/main.cpp
+- src/platform/touch/touch.cpp
+- src/platform/touch/touch.h
+- src/platform/touch/touch_controller.cpp
+- src/platform/touch/touch_controller.h
+- src/platform/touch/touch_editor.cpp
+- src/platform/touch/touch_editor.h
+- src/platform/touch/touch_internal.h
+- src/platform/touch/touch_overlay.cpp
+- src/platform/touch/touch_slots.cpp
+- src/platform/touch/touch_slots.h
+- src/render/CMakeLists.txt
+- src/rhi/d3d11/rhi_d3d11.cpp
+- src/settings/settings_layout.cpp
+- src/ui/lang/de.lang
+- src/ui/lang/en.lang
+- src/ui/lang/es.lang
+- src/ui/lang/fr.lang
+- src/ui/lang/pt-BR.lang
+- src/ui/lang/tr.lang
+- src/ui/prompts_menus.cpp
+- src/ui/settings_menu.cpp
+- src/util/update_apply.cpp
+- tests/fontfill/fontfill_check.cpp
+- tests/tools/test_appimage_glibc.py
+- tests/tools/test_guardrails.py
+- tests/tools/test_guest_names.py
+- tests/tools/test_package_paths.py
+- tests/tools/test_profile_tree.py
+- tests/tools/test_setup_report.py
+- tests/touch/touch_check.cpp
+- tests/update/update_apply.cpp
+- tools/aimstart_check.py
+- tools/appimage/AppRun
+- tools/appimage/container_checks.sh
+- tools/appimage_update_check.py
+- tools/build.py
+- tools/datafiles_check.py
+- tools/f2_layout_check.py
+- tools/fontfill_check.py
+- tools/gamectl.py
+- tools/guestdb.py
+- tools/guestfn.py
+- tools/launcher_mod_profiles_check.py
+- tools/launcher_mods_mobile_check.py
+- tools/launcher_mods_touch_check.py
+- tools/limits_log_check.py
+- tools/mod_packs.py
+- tools/mod_packs_check.py
+- tools/mods.py
+- tools/net_hard_check.py
+- tools/package_paths_check.py
+- tools/popscale_check.py
+- tools/privacy_hosts_check.py
+- tools/profile_tree.py
+- tools/relocate_tables.py
+- tools/run_gates.py
+- tools/sa_paths.py
+- tools/source_times.py
+- tools/tests/limits_log_test.cpp
+- tools/tests/mapmods_test.cpp
+- tools/tests/modconv_test.cpp
+- tools/tests/popscale_test.cpp
+- tools/toolchain.py
+- tools/update_handoff.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
+
+---
