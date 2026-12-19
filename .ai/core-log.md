@@ -239,3 +239,33 @@ Pull request #54 is now redundant with upstream commit `eaac995`: flag the dupli
 - User Test: N/A
 
 ---
+
+## 5 COMMIT Unreleased 2026-12-18T20:20:17-07:00
+
+#### Coming From:
+
+Unreleased 4cb75c8
+
+#### Purpose:
+
+Close pull request #54 as superseded by upstream commit `eaac995` and leave a note explaining why.
+
+#### Outcome:
+
+`gh pr comment 54 --repo batinium/gta-sa-ps2-recompiled` posted the note "Superseded by upstream commit eaac995 (merged in 526a24b), which fixes the same 0.1.2 AppImage size_t build failure more generally with a Linux-only global C++ -include cstddef compile option in CMakeLists.txt. Closing this pull request; no further action needed." and `gh pr close 54 --repo batinium/gta-sa-ps2-recompiled` closed the pull request; `gh pr view 54 --json state,closedAt,comments` returned state CLOSED, closedAt 2026-12-19T03:20:04Z and the aquasock comment present, while `gh issue view 52` returned state OPEN. The branch `fix/ps2_vu1_cstddef` remains in the fork pending a decision on deletion; `.ai/core-reference.md` revised PKG-002, REP-002 and UPR-001 in place for the closure, and the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry five of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values.
+
+#### Next Steps:
+
+Delete the branch `fix/ps2_vu1_cstddef` from the fork (local and `origin`) if the user wants it gone now that pull request #54 is closed; issue #52 and discussion #51 remain open awaiting the maintainer.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
