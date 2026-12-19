@@ -5,7 +5,7 @@
     python3 tools/foliage_flicker_repro.py --attach --port 47615 [--trace FILE] [--vislog FILE] [--hold 6]
 
 The operator's reproducible spot: a Blade (vehicle model 536) at 2344.24,-1743.34,13.27 facing north
-(forward 0.020186,0.999710), area 0, 22:28 sunny. The script turns ambient traffic off (CCarCtrl::MaxNumberOfCarsInUse
+(forward 0,1 straight north), area 0, 22:28 sunny. The script turns ambient traffic off (CCarCtrl::MaxNumberOfCarsInUse
 0x665138 = 0), clears the vehicles around the spot (trainer clear 500), waits for the safe teleport to settle and holds W
 for --hold seconds. A launched run is hidden (gamectl.HiddenGame) and writes SA_FADETRACE and SA_VISDBG logs into
 --out-dir (default build/run); --attach drives a game already listening on --port without starting one. Prints the
@@ -25,7 +25,7 @@ import gamectl  # noqa: E402
 
 # the recorded spot (see the issue #58 report): Blade 536 at 2344.24,-1743.34,13.27 heading north
 SPOT_X, SPOT_Y, SPOT_Z = 2344.24, -1743.34, 13.27
-SPOT_FX, SPOT_FY = 0.020186, 0.999710
+SPOT_FX, SPOT_FY = 0.0, 1.0  # exactly north along the road (a 0.02 rad yaw drifts into the curb)
 VEHICLE_MODEL = 536
 MAX_CARS = 0x665138   # CCarCtrl::MaxNumberOfCarsInUse
 PLAYER_PED = 0x7095D0  # CWorld::Players[0].m_pPed

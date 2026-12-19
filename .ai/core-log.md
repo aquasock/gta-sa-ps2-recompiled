@@ -699,3 +699,33 @@ Use `tools/foliage_flicker_repro.py` (attach to the running game or launch a fre
 - User Test: PASS
 
 ---
+
+## 15 COMMIT Unreleased 2026-12-19T15:40:30-07:00
+
+#### Coming From:
+
+Unreleased 6c6ae4b
+
+#### Purpose:
+
+Correct the recorded-spot heading in tools/foliage_flicker_repro.py to straight north so the scripted drive stays in its lane and rerun the self-driven foliage flicker reproduction.
+
+#### Outcome:
+
+The recorded-spot heading in `tools/foliage_flicker_repro.py` was corrected from the paused snapshot yaw forward 0.020186,0.999710 to exact north forward 0,1 after a self-run showed the 0.02 rad yaw drifting the Blade from x 2344.24 to 2346.3 and into the curb at y around -1610 (the operator's earlier successful `user5` run had forward 0.0000,0.9958 and held x 2344.24 the whole way); with the fix the attached visible run (`tools/run.py 0 selftest2 --control`, SA_FADETRACE `/tmp/fadetrace-self.log`, SA_VISDBG `/tmp/visdbg-self.log`) held W for 10 s from the spot 2344.20,-1743.30,13.30 and finished at 2344.30,-1563.50,23.60 at speed 98 in a straight line, `SA_FADETRACE` recorded model 714 requested by ScanSectorList_Sub (0x272944) at frame 1864, loaded at frames 1865-1866 and fading from alpha 0 to 255 over frames 1900-1915 (35238-35489 ms) with no alpha drops, and `SA_VISDBG` recorded zero short IsOnScreen pulses during the drive (two startup pulses at frame 1 only). The operator confirmed the run was correct ("perfect."). `.ai/core-reference.md` RUN-004 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry fifteen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified, and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Capture flicker events with the corrected script (attach to the running game or launch a fresh hidden run) using SA_FADETRACE and SA_VISDBG; the root cause of the foliage flicker remains open and this run showed a clean 16-step fade-in with no IsOnScreen pulses.
+
+#### Files Modified:
+
+- tools/foliage_flicker_repro.py
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---
