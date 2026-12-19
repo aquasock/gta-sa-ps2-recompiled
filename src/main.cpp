@@ -59,6 +59,7 @@
 #include "game/sa_jitterrec.h" // [sa] jitter recorder (PS2X_JITTER_REC=0 off): F9 jitter_history.csv
 #include "game/sa_overlaysync.h" // [sa] overlays at the picture's game time (SA_OVERLAY_SYNC=0 off)
 #include "game/sa_camtrace.h" // [sa] SA_CAMTRACE=1: per-frame camera CSV, `camtrace` command
+#include "game/sa_fadetrace.h" // [sa] SA_FADETRACE=<file>: foliage fade / streaming trace, `fadetrace` command
 #include "game/sa_audio3d.h"   // [sa] `audio3d` 3D sound report
 #include "game/sa_bugshot.h" // [sa] bug capture key (F9), `bugshot` command
 #include "game/sa_debugcap.h" // [sa] the Debug button / menu row: a bug capture as one shareable zip (docs/DEBUGGING.md)
@@ -1442,6 +1443,7 @@ int main(int argc, char *argv[])
         gtasa::jitterrec::install(runtime); // [sa] always-on ring of the last ~1000 frames' camera for F9's jitter_history.csv (PS2X_JITTER_REC=0 off); `jitter` command
         gtasa::overlaysync::install(runtime); // [sa] F3 boxes / aim bar drawn at the picture's game time (SA_OVERLAY_SYNC=0 off); `overlaysync` command
         gtasa::camtrace::install(runtime); // [sa] SA_CAMTRACE=1: one CSV line per frame with the camera (off: nothing hooked)
+        gtasa::fadetrace::install(runtime); // [sa] SA_FADETRACE=<file>: foliage fade / streaming trace (off: nothing hooked)
         // setting <key> [value] -> ok <value>: a setting read or changed (a hidden run never writes sa.ini)
         // [sa] settings -> ok N then one record per setting (0x1E apart): key TAB stored value TAB default TAB env-overridden (0/1) TAB the
         // note the menu shows for it (what is really in force, e.g. Model memory's RAM-mode cap). The round-trip check reads this.

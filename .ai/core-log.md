@@ -666,3 +666,36 @@ None.
 - User Test: N/A
 
 ---
+
+## 14 COMMIT Unreleased 2026-12-19T15:29:09-07:00
+
+#### Coming From:
+
+Unreleased 58d159b
+
+#### Purpose:
+
+Add the issue #58 foliage fade and streaming trace and commit the deterministic reproduction script for the recorded Idlewood spot.
+
+#### Outcome:
+
+Added `src/game/sa_fadetrace.{h,cpp}` and its install in `src/main.cpp`: `SA_FADETRACE=<file>` hooks `CCamera::Process` (per-frame camera, FOV, LOD, memory, visibility and player state), records every CBaseModelInfo +0x0C alpha change and streaming state change of vegetation model ids 615-906 with the entity position, and logs `RequestModel`, `RemoveModel`, `LoadScene`, `RemoveBuildingsNotInArea`, `MakeSpaceFor`, `RemoveLeastUsedModel` and `DeleteRwObjectsBehindCamera` calls with their caller return addresses; the `fadetrace` command flushes the file and reports the frame count, and nothing is hooked unless the variable is set. Added `tools/foliage_flicker_repro.py`: it turns ambient traffic off (poking CCarCtrl::MaxNumberOfCarsInUse 0x665138 to 0), sets 22:28 sunny, places the Blade (model 536) at the operator-recorded spot 2344.24,-1743.34,13.27 facing north (forward 0.020186,0.999710), clears the vehicles around it with `trainer clear 500`, waits for the safe teleport to settle and holds W for 6 s; it starts a hidden run with SA_FADETRACE and SA_VISDBG logs or attaches to a listening game with `--attach` and prints the fade, streaming and short IsOnScreen events after the drive starts. `python3 tools/build.py` rebuilt build/sa as optimised ThinLTO plus profile-guided (exit 0). The operator ran the scripted 6 s W drive in a windowed run with both traces and reported "beautiful. it worked perfect :)" and that multiple trees flickered during the W run; `/tmp/fadetrace-user5.log` records model 714 requested by ScanSectorList_Sub (0x272944) at frame 2558, loaded at frame 2560, and fading from 0 to 255 over frames 2591-2606 (46813-47032 ms) while the car moved north around 2344.3,-1571.7. `.ai/core-reference.md` RUN-004 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry fourteen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified, and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Use `tools/foliage_flicker_repro.py` (attach to the running game or launch a fresh hidden run) to capture further flicker events with SA_FADETRACE and SA_VISDBG; the root cause of the foliage flicker remains open and the trace now records the model alpha state, streaming calls and caller addresses around each event.
+
+#### Files Modified:
+
+- src/game/sa_fadetrace.cpp
+- src/game/sa_fadetrace.h
+- src/main.cpp
+- tools/foliage_flicker_repro.py
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---

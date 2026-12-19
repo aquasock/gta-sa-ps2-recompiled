@@ -401,6 +401,7 @@ namespace gtasa::addr::worldrender // (one namespace for the block: `using names
         constexpr uint32_t kLodDistMult = 0x006FE620u;  // TheCamera.LODDistMultiplier (float)
         constexpr uint32_t kGenDist = 0x006FE624u;      // TheCamera.GenerationDistMultiplier (float)
         constexpr uint32_t kFarClipPlane = 0x0066B99Cu; // CRenderer::ms_fFarClipPlane (float)
+        constexpr uint32_t kTimeCycleFarClip = 0x00706804u; // CTimeCycle's current far clip (sa_drawdist.cpp: the far clip the render loop sets; fog start 0x706808 follows it)
         // the renderer's visible entity list counts (lists at wideids::kVisList / kLodList, 0x703BC0 / 0x704B80 originally)
         constexpr uint32_t kNumVisible = 0x0066B9A0u, kNumVisibleLods = 0x0066B9A4u;
         constexpr uint32_t kMainHeap = 0x0066CC80u;  // CMemoryHeap: +0 start, +4 end, +0x18 first free, +0x20 free list end
