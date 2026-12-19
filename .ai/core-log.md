@@ -269,3 +269,35 @@ None.
 - User Test: N/A
 
 ---
+
+## 6 COMMIT Unreleased 2026-12-18T20:30:27-07:00
+
+#### Coming From:
+
+Unreleased 15e9ce2
+
+#### Purpose:
+
+Test item 8 of `docs/LINUX.md` on an old glibc, add an early glibc 2.35 check to the AppImage's `AppRun`, and open upstream pull request #59.
+
+#### Outcome:
+
+Item 8 of `docs/LINUX.md`'s "What to try on a real Steam Deck (and a Linux PC)" was tested with the extracted 0.1.2 x64 AppImage in an Ubuntu 20.04.5 base rootfs (glibc 2.31) under `bwrap`: the released image's `AppRun` let `--version` create the data home and copy the source and exit 0, `--check-deps` and `doctor` reported the bundled compiler usable although `readelf -V` showed `clang` and `ld.lld` require `GLIBC_2.34` and `GTASALauncher` requires `GLIBC_2.35`, and `prepare --game=<iso>` left a 271 MB data folder and failed configuring the shader compilers with `LINKER_TYPE 'LLD' is unknown or not supported by this toolchain.` while the `GLIBC_2.34` error stayed in `CMakeConfigureLog.yaml`. `tools/appimage/AppRun` now checks `getconf GNU_LIBC_VERSION` (falling back to `ldd --version`) before writing the data home and exits 1 with a message naming the found and required glibc version when below 2.35 or unknown; `tests/tools/test_appimage_glibc.py` (5 tests) covers refusals, pass boundaries and the fallback, and `docs/LINUX.md` notes the early refusal. With the patched `AppRun` in the same rootfs all five commands exited 1 with the message and created no data folder, and on this host (glibc 2.43) `--version`, `--check-deps` and `doctor` still succeeded; the new unit test passed 5/5, `sh tools/hooks/pre-merge-gates.sh` passed all twelve gates on the PR branch (`docs`: 1460 links and mentions, 0 broken) and on `main` (`docs`: 1471 links and mentions, 0 broken), with `pack_abi` at `c91e44be5dd8e24e` in both, while the full `python3 -m unittest discover -s tests/tools -q` had 193 passing tests and one unrelated failure (`test_utf8_paths.test_sa_paths_prints_any_path`) because this machine has no `en_US.ISO8859-1` locale. Commit `d1c7d0d` on branch `fix/appimage-glibc-check` was pushed to `origin` and upstream pull request #59 was opened with the three files; the same changes were applied onto `main` with this entry. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry six of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+Await the maintainer on pull request #59, issue #52 and discussion #51; keep the branch `fix/appimage-glibc-check` while #59 is open, and the branch `fix/ps2_vu1_cstddef` still exists in the fork. The old-glibc refusal was tried in an Ubuntu 20.04 rootfs, not on a real old-glibc desktop or the ARM64 AppImage; the rest of the `docs/LINUX.md` checklist remains open. The full Python test run's unrelated `test_utf8_paths.test_sa_paths_prints_any_path` failure from the missing `en_US.ISO8859-1` locale on this machine was not addressed.
+
+#### Files Modified:
+
+- docs/LINUX.md
+- tests/tools/test_appimage_glibc.py
+- tools/appimage/AppRun
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
