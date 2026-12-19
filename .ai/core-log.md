@@ -362,3 +362,33 @@ Determine why the camera/frustum crosses the same distant vegetation repeatedly 
 - User Test: FAIL
 
 ---
+
+## 9 COMMIT Unreleased 2026-12-19T08:57:52-07:00
+
+#### Coming From:
+
+Unreleased 85db966
+
+#### Purpose:
+
+Test the v0.1.3-preview1 Linux x64 AppImage that upstream published in response to issue #52 on this bench.
+
+#### Outcome:
+
+Upstream published the test release v0.1.3-preview1 (tag commit 4de4253, 'Version 0.1.3 for the test builds; source of 0.1.3 preview 1') on 2026-12-19, and batinium commented on upstream issue #52 at 15:17:07Z that the build has the requested fix and pull request #59 (merged upstream at 12:03:40Z as b9dbc1c) and asked for a run on this PC; the release's only asset is GTA-SA-PS2-Recompiled-0.1.3-preview1-Linux-x64.AppImage, 176,396,792 bytes, sha256 05f58a43ff25dc94616753b7ecb4a187ed113ecbba9f90b08844b36f6015851e. On this bench the image was downloaded to /run/media/vash/GIT/gta-appimage-test/preview1, verified against its .sha256, extracted with --appimage-extract because FUSE is unavailable, and run with a fresh SA_HOME at /run/media/vash/GIT/gta-appimage-test/preview1/rl/h: AppRun --version printed '0.1.3-preview1', --check-deps reported all build dependencies found, doctor returned ok, and the bundled GTASALauncher --self-test passed; AppRun prepare --game=/run/media/vash/GIT/gta-appimage-test/sa-nvme.iso --data=/run/media/vash/GIT/gta-appimage-test/preview1/rl completed in 4m43s (1356 steps) with '[build] ok' and '[prepare] ready', produced sa of 316,009,448 bytes with recomplauncher-ready.txt, and did not hit the 0.1.2 ps2_vu1.h:332 size_t failure. The operator played a 399 s session that reached the save '1  Big Smoke.b' in the data home's data/mc0/BASLUS-20946GTA50000 and exited cleanly through the trainer quit, then a 1219 s session started with the preview AppImage's AppRun play step that autosaved three times and exited cleanly with '[run] window close requested', and reported the play as 'played perfect. pass'; the run logs are game-20261219-082811.log and game-20261219-083615.log under /run/media/vash/GIT/gta-appimage-test/preview1/rl/h/logs, with no crash or fatal error lines. `sh tools/hooks/pre-merge-gates.sh` passed all 12 gates before commit, and `.ai/core-reference.md` gained PKG-005, revised PKG-002, PKG-004 and UPR-001 in place for the preview image, the merged PR #59, upstream main 4de4253 and the issue #52 comment; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry nine of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values.
+
+#### Next Steps:
+
+Post a reply to upstream issue #52 with the v0.1.3-preview1 result once the user approves; merge upstream main 4de4253 into the fork's main and re-run the gates, and delete the now-unneeded fork branches fix/ps2_vu1_cstddef and fix/appimage-glibc-check once approved; the issue #58 palm and tree flicker investigation from entry 8 remains open, with upstream issue #58 still open.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: PASS
+
+---
