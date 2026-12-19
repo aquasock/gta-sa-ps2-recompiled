@@ -200,6 +200,27 @@ namespace gtasa::eenative
             }
         }
 
+        // [dbg] temporary: the values behind one IsOnScreen answer (why it passed or failed)
+        void visDbgIV(uint32_t ent, int16_t model, uint32_t res, const Guest &g, const Point &centre, float radius)
+        {
+            const char *path = sa_env::nonEmpty("SA_VISDBG");
+            if (!path || model < 615 || model > 906)
+                return;
+            const Point p = transform(g, ad::kViewMatrix, centre);
+            const float near = g.number(g.gp(ad::kViewNear)), far = g.number(g.gp(ad::kViewFar));
+            const auto edgeMargin = [&](int edge, float a, float b) {
+                return ps2_fsub(ps2_fadd(ps2_fmul(a, g.ram(ad::kViewEdges[edge][0])), ps2_fmul(b, g.ram(ad::kViewEdges[edge][1]))), radius);
+            };
+            if (FILE *f = std::fopen(path, "a"))
+            {
+                std::fprintf(f, "%llu IV %08x %d %u mir=%u c=%.4f,%.4f,%.4f r=%.4f p=%.4f,%.4f,%.4f nf=%.3f,%.3f m=%.4f,%.4f,%.4f,%.4f\n",
+                             static_cast<unsigned long long>(gtasa::drawdist::frameCount()), ent, model, res,
+                             Ps2FastRead8(g.rdram, ad::kMirrorOn) != 0u ? 1u : 0u, centre.x, centre.y, centre.z, radius, p.x, p.y, p.z, near, far,
+                             edgeMargin(0, p.x, p.y), edgeMargin(1, p.x, p.y), edgeMargin(2, p.y, p.z), edgeMargin(3, p.y, p.z));
+                std::fclose(f);
+            }
+        }
+
         bool entityInView(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const Guest g{rdram, ctx, runtime};
@@ -210,7 +231,7 @@ namespace gtasa::eenative
                 return false;
             const bool in = sphereInView(g, ad::kViewMatrix, centre, radius) ||
                             (Ps2FastRead8(rdram, ad::kMirrorOn) != 0u && sphereInView(g, ad::kMirrorMatrix, centre, radius));
-            visDbg("IV", entity, static_cast<int16_t>(g.read<int16_t>(entity + 0x22u)), in ? 1u : 0u);
+            visDbgIV(entity, static_cast<int16_t>(g.read<int16_t>(entity + 0x22u)), in ? 1u : 0u, g, centre, radius);
             SET_GPR_U64(ctx, 2, in ? 1u : 0u);
             g.leave();
             return true;

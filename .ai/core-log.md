@@ -332,3 +332,33 @@ Determine why `IsOnScreen` alternates near the edge of the square 70-degree view
 - User Test: FAIL
 
 ---
+
+## 8 COMMIT Unreleased 2026-12-18T22:12:52-07:00
+
+#### Coming From:
+
+Unreleased bf4b44a
+
+#### Purpose:
+
+Investigate why `CEntity::GetIsOnScreen` alternates for distant vegetation during the issue #58 flicker.
+
+#### Outcome:
+
+`src/game/sa_ee_scene.cpp` now has a temporary `visDbgIV` detail line under `SA_VISDBG` that records, for each vegetation `IsOnScreen` call, the camera-space centre, collision-sphere radius, near and far clip values and the four side-plane margins; `python3 tools/build.py` rebuilt `build/sa` and `sh tools/hooks/pre-merge-gates.sh` passed all 12 gates. A 30 s hidden drive at 100% detail, view and foliage distances on `/tmp/flicker_route.txt` produced `/tmp/visdbg9.log` (47,293 lines, 120 vegetation entities): 135 visible/invisible transitions (100 visible to invisible, 35 invisible to visible), and the 100 visible-to-invisible transitions failed the side planes (46 side 1, 41 side 0, 10 side 3) or the near plane (2 near, 1 near with side 0), never the far plane; 14 short pulses had side margins crossing zero by small amounts (for example 0.8, 0.6, -0.26). The earlier operator log `/tmp/visdbg-user.log` similarly had 105 transitions and pulses around frames 3699-3763 while `/tmp/flicker-cam-user.csv` showed camera turning and `LODDistMultiplier` between 0.808 and 1.000. Thus the alternation is genuine frustum-side boundary crossing in the game's own `GetIsOnScreen` test rather than occlusion, the far clip or the foliage checkpoint deferral; why the same vegetation repeatedly crosses the boundary while the camera moves remains open, and an `SA_EE_VERIFY=1` A/B run was canceled before reporting. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry eight of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+Determine why the camera/frustum crosses the same distant vegetation repeatedly around the side-plane boundary (compare with `SA_VISIBLE_NATIVE=0` or complete the `SA_EE_VERIFY=1` check, and inspect the camera/view matrix and `CDraw::CalculateAspectRatio` Hor+ path); the flicker is unfixed and the checkpoint-deferral change in `src/game/sa_foliage.cpp` should be kept or reverted once the real cause is known. The `SA_VISDBG` detail logging stays env-gated, upstream issue #58 is still open, and PR #59, issue #52 and discussion #51 are unchanged.
+
+#### Files Modified:
+
+- src/game/sa_ee_scene.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: FAIL
+
+---
