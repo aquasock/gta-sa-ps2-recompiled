@@ -301,3 +301,34 @@ Await the maintainer on pull request #59, issue #52 and discussion #51; keep the
 - User Test: N/A
 
 ---
+
+## 7 COMMIT Unreleased 2026-12-18T21:59:22-07:00
+
+#### Coming From:
+
+Unreleased f7b09e6
+
+#### Purpose:
+
+Investigate the palm and tree flicker reported as upstream issue #58 and record the current unconfirmed status of the fix attempt.
+
+#### Outcome:
+
+The flicker was reproduced on this bench at 100% detail and view distance and 75% foliage distance: analysis of the uploaded 30 fps video `/home/vash/Desktop/sa_20261219-052000_2.mp4` showed a distant palm pair vanishing for frames 129-134 (about 0.2 s) and returning at frame 135, and the operator confirmed the same behaviour on palms and large deciduous trees. The first hypothesis, that an EE checkpoint inside `SetupEntityVisibility` ended the foliage wrapper's scaled call early while the camera and `LODDistMultiplier` were restored under it, led to `SA_FOLIAGE_DEFER` checkpoint deferral around `g_origSetup` in `src/game/sa_foliage.cpp`; the rebuilt game still flickered for the operator, so that hypothesis is not confirmed. A diagnostic switch `SA_VISDBG=<file>` was added to `src/game/sa_ee_scene.cpp` logging native and fallback `IsOnScreen` (`IV`/`IVG`) and `IsOccluded` (`OC`/`OCF`/`OCG`) answers for model ids 615-906. In the operator's windowed 1280x720 run (`/tmp/visdbg-user.log`, 79,352 lines over 4,487 frames), native `IsOnScreen` (0x231500) flipped visible/invisible 103 times for vegetation, `IsOccluded` returned 0 throughout, only entities `00ef9f38` (id 714) and `00f6de70` logged the occlusion fallback (85 `OCF`/`OCG` pairs, game answer 0), and 20 short `IsOnScreen` pulses appeared (for example frames 3699-3763 for several palms and `00f73dd0`; `/tmp/flicker-cam-user.csv` showed the walk camera mode 4 turning there and vehicle `LODDistMultiplier` varying between 0.808 and 1.000 in the last stretch). The flicker therefore tracks the game's own frustum test `CEntity::GetIsOnScreen` (0x231500) rather than occlusion or the foliage checkpoint; `sh tools/hooks/pre-merge-gates.sh` passed all 12 gates after replacing a literal in the diagnostic with `PS2_RAM_SIZE`, and `python3 tools/build.py` rebuilt `build/sa`. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry seven of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+Determine why `IsOnScreen` alternates near the edge of the square 70-degree view frustum for distant vegetation (and possibly other objects) while the operator is turning or driving, using `SA_VISDBG` and `/tmp/flicker-cam-user.csv`; the checkpoint-deferral change in `src/game/sa_foliage.cpp` did not fix it and should be kept or reverted once a real cause is found. The temporary `SA_VISDBG` logging stays env-gated; upstream issue #58 remains unaddressed publicly and PR #59, issue #52 and discussion #51 are unchanged.
+
+#### Files Modified:
+
+- src/game/sa_ee_scene.cpp
+- src/game/sa_foliage.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: PASS
+- User Test: FAIL
+
+---

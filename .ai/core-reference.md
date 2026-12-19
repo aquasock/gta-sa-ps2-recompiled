@@ -99,6 +99,7 @@ rules:
 | How does a run log mark the frame counter and the movie and display events | `RUN-001` |
 | What do the Look settings change, and what are the first-install defaults on a computer | `RUN-002` |
 | Why does `[gs-hw] 46 draw pipelines made ahead in ...` show 10 ms or 300 ms | `RUN-003` |
+| Why do palms and trees flicker at a distance | `RUN-004` |
 | What are the contribution rules and the gate names | `REP-001` |
 | Why does editing a runtime header fail the `pack_abi` gate | `REP-002`, `PKG-002` |
 | Which OS, GPU and driver is this bench, and why can FUSE not be used | `HST-001` |
@@ -122,6 +123,7 @@ PKG-004: "The 0.1.2 AppImage as released had no glibc check: on Ubuntu 20.04.5 (
 RUN-001: "A run writes game-<YYYYMMDD-HHMMSS>.log (5 kept, 8 MB each) under logs/ next to sa.ini; header holds build id, non-default settings, SA_/PS2X_ environment and GPU; lines are <seconds> [tag]; [sa-heap] trace f<N> every 30 s gives the frame counter N; [MPEG] movie start/end, [present] window, [platform] full screen, [settings] Alt+Enter, [exit] settings menu mark their events"
 RUN-002: "The Look settings are in src/settings/look.cpp: PS2 sets lod/view/foliage/light 100, aniso 0, MSAA off, motion blur/heat haze/glow/film grain on, distant lights off; PC-like sets lod/view 125, light 300, aniso 8 on a computer (2 on a phone), MSAA 4 only with a separate card; a new computer install starts at the PC-like distances (125%)"
 RUN-003: "gs_hw.cpp warmPipelines creates the 46 draw pipelines in the first frames unless PS2X_HW_WARM_PIPELINES=0 and logs '[gs-hw] 46 draw pipelines made ahead in <ms>'; on this bench warm source builds took 10.4-11.8 ms (first ever 280.2 ms) while the AppImage build took 301.8 ms at 108.8 s with a cold driver cache; the link to the observed post-intro stutter is not established"
+RUN-004: "Upstream issue #58 reports trees flickering at the fog edge; reproduced on this bench at 100% detail/view, 75% foliage: a palm pair vanished for frames 129-134 (0.2 s) of the uploaded 30 fps video; SA_VISDBG logging showed the game's own IsOnScreen (0x231500) flipping visible/invisible (103 times, 20 short pulses) for vegetation while IsOccluded stayed 0; deferring EE checkpoints around the foliage wrapper call did not stop the flicker"
 REP-001: "CONTRIBUTING.md and docs/AI_CONTRIBUTING.md: no game data in the repo, one small task per pull request, run sh tools/hooks/pre-merge-gates.sh (12 commit gates: duplicates, platform_rules, docs, offline_setup, features, i18n, old_python, env_switches, shaders, privacy_hosts, pack_abi, tool_key_texts), say what was run and skipped and that an AI was used; maintainer re-tests in a private copy; GPL-3.0"
 REP-002: "tools/pack_abi_check.py hashes every file under third_party/PS2Recomp/ps2xRuntime/include plus src/android/pack_abi.h into a 16-hex interface id; released packs are c91e44be5dd8e24e and the gate fails when the id changes; host-only helpers go in ps2xRuntime/host_include"
 HST-001: "This bench: Ubuntu 26.04.1 LTS, kernel 7.0.0-48-generic, X11, glibc 2.43, Core i7-14700F (28 CPUs), 31 GB RAM, RTX 4070 SUPER 12 GB, NVIDIA 595.112.07, Vulkan 1.4.329, 1920x1080 60 Hz; distro clang 21.1.8, CMake 4.2.3, Ninja 1.13.2, Python 3.14.4, system FFmpeg 8.0.1; FUSE mounts and sudo are blocked, so AppImage runs use --appimage-extract-and-run"
@@ -296,6 +298,21 @@ Records are grouped in the order of the topic catalog, and numbered within each 
     - "Measurement on this bench 2026-12-18 (core-log entry 1): [gs-hw] lines in build/logs/game-20261218-083410.log, -083539.log, -084300.log, -085424.log and the AppImage log game-20261218-125719.log"
   verification: "Read from the code and confirmed from the run logs of this bench 2026-12-18. Revised 2026-12-18 (core-log entry 3): a later warm-cache run with PS2X_HW_LOG_PIPELINES=1 showed no mid-game pipeline creation while the stutter still occurred; the cause was found to be ISO page faults on a USB HDD (DISC-002), not shader compilation."
 
+- record_id: RUN-004
+  kind: RUNTIME
+  topic_id: RUN
+  title: "Distant palms and trees flicker because CEntity::GetIsOnScreen (0x231500) alternates; occlusion is not involved and checkpoint deferral did not fix it"
+  status: VERIFIED
+  verified_date: 2026-12-18
+  statement: "Upstream issue #58 reports trees flickering as they approach. The uploaded 30 fps video sa_20261219-052000_2.mp4 shows a distant palm pair disappearing for video frames 129-134 (about 0.2 s) and returning at frame 135; the operator reproduced it with detail and view distance 100%, foliage distance 75%, also on large deciduous trees. In a windowed 1280x720 test run of build f7b09e6-dirty with SA_VISDBG=/tmp/visdbg-user.log, the native exact reimplementation of CEntity::GetIsOnScreen (0x231500) returned 1<->0 flips for vegetation model ids 615-906 103 times, including 20 short pulses; CEntity occlusion checks (IsOccluded 0x3B4640) returned 0 throughout and the game's own occlusion fallback ran only for entities 00ef9f38 (id 714) and 00f6de70 and also returned 0. A first fix attempt deferring EE checkpoints around SetupEntityVisibility in the foliage wrapper (SA_FOLIAGE_DEFER) did not stop the flicker in the operator's test."
+  consequence: "The flicker is linked to the game's frustum membership test (CDraw FOV-squared 70-degree side planes and far clip at 0x6FEF70 / 0x6FF030), not to occlusion or the foliage call's checkpoint handling; the cause of the alternation near the frustum edge is still open. SA_VISDBG logs IV/IVG/OC/OCF/OCG lines for model ids 615-906 and is off unless set."
+  sources:
+    - "src/game/sa_ee_scene.cpp: entityInView (0x231500), entityHidden (0x3B4640), visDbg / SA_VISDBG"
+    - "src/game/sa_foliage.cpp: setupHook CheckpointDefer (SA_FOLIAGE_DEFER)"
+    - "Uploaded issue #58 video sa_20261219-052000_2.mp4; /tmp/visdbg-user.log, /tmp/flicker-cam-user.csv; upstream issue #58"
+    - "Measurement on this bench 2026-12-18 (core-log entry 7)"
+  verification: "Frames 128-135 of the video were extracted with ffmpeg and compared; the diagnostic log and camtrace were analysed after the operator's run; the fix attempt was rebuilt with tools/build.py and reported by the operator as still flickering."
+
 - record_id: REP-001
   kind: REPO
   topic_id: REP
@@ -396,6 +413,6 @@ These ids are no longer records. Each one's facts that are still true were carri
 |---|---|---|
 | (none) | | |
 
-Records DISC-001, BLD-001 to BLD-002, PKG-001 to PKG-003, RUN-001 to RUN-003, REP-001 to REP-002, HST-001 and UPR-001 are the first records of this project's reference; this file was created on 2026-12-18 from the first bench session (core-log entry 1). DISC-002 was added in core-log entry 3, and PKG-004 in core-log entry 6.
+Records DISC-001, BLD-001 to BLD-002, PKG-001 to PKG-003, RUN-001 to RUN-004, REP-001 to REP-002, HST-001 and UPR-001 are the first records of this project's reference; this file was created on 2026-12-18 from the first bench session (core-log entry 1). DISC-002 was added in core-log entry 3, and PKG-004 in core-log entry 6.
 
 ---

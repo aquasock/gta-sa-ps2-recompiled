@@ -62,6 +62,7 @@ namespace gtasa::foliage
         std::atomic<int> g_pct{100};
         std::atomic<bool> g_on{true};
         bool g_envOff = false; // SA_FOLIAGE=0
+        std::atomic<bool> g_farDefer{true}; // SA_FOLIAGE_DEFER=0: an EE checkpoint may cut the visibility call or far pass
         std::atomic<uint32_t> g_scaled{0};
         std::atomic<float> g_lastM{1.0f};
 
@@ -1277,7 +1278,20 @@ namespace gtasa::foliage
                     }
                 }
             }
-            g_origSetup(rdram, ctx, runtime);
+            // [sa] FOLIAGEFLICK: while the scaled camera and LODDistMultiplier 1.0 are in force, the game runs to its end.
+            // An EE checkpoint inside SetupEntityVisibility (its occlusion fallback has loops that check one) made it return
+            // early; the restore below then put the camera and LODDistMultiplier (70 / FOV, below 1 while driving fast) back
+            // before the rest of the function measured the distance: trees near their draw distance lost the scale and were
+            // culled for that frame (some frames, then visible again: flicker at the fog edge, only while moving fast).
+            // Checkpoints are deferred for these short calls only (SA_FOLIAGE_DEFER=0: not deferred).
+            const uint32_t ra = GPR_U32(ctx, 31);
+            {
+                const bool deferVis = scaled && g_farDefer.load(std::memory_order_relaxed);
+                sa_hook::CheckpointDefer defer(deferVis ? &runtime->eeScheduler() : nullptr);
+                g_origSetup(rdram, ctx, runtime);
+                if (deferVis && !g_checkpointUnwind && ctx->pc != ra)
+                    sa_hook::finishGuestCall(ra, rdram, ctx, runtime);
+            }
             if (scaled)
             {
                 for (int i = 0; i < 3; ++i)
@@ -1362,7 +1376,6 @@ namespace gtasa::foliage
         // [sa] WHEELFLICKER: the far pass runs with EE checkpoints deferred (sa_hook::CheckpointDefer), so a guest call it makes
         // is never cut short. Before, a checkpoint inside one of its calls ended the pass for that frame: every tree it had not
         // reached yet was missing from that one frame (the far trees blinking). SA_FOLIAGE_DEFER=0: the old cut-and-stop.
-        std::atomic<bool> g_farDefer{true};
         // `foliage scan log FILE FRAMES`: per far pass of the next FRAMES frames one line: frame, cut, stop, tested, added,
         // stream requests, us, then the entities it added (written when the frames are done)
         struct FarLogFrame

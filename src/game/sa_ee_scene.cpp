@@ -15,11 +15,13 @@
 #include "game/sa_ee_check.h"
 #include "game/sa_wideids.h"
 #include "util/env.h"
+#include "game/sa_drawdist.h"
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace gtasa::eenative
@@ -185,15 +187,30 @@ namespace gtasa::eenative
             return inside(0, p.x, p.y) && inside(1, p.x, p.y) && inside(2, p.y, p.z) && inside(3, p.y, p.z);
         }
 
+        // [dbg] temporary: SA_VISDBG=<file> logs every native IsOnScreen / IsOccluded answer for vegetation models
+        void visDbg(const char *kind, uint32_t ent, int16_t model, uint32_t res)
+        {
+            const char *path = sa_env::nonEmpty("SA_VISDBG");
+            if (!path || model < 615 || model > 906)
+                return;
+            if (FILE *f = std::fopen(path, "a"))
+            {
+                std::fprintf(f, "%llu %s %08x %d %u\n", static_cast<unsigned long long>(gtasa::drawdist::frameCount()), kind, ent, model, res);
+                std::fclose(f);
+            }
+        }
+
         bool entityInView(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const Guest g{rdram, ctx, runtime};
+            const uint32_t entity = GPR_U32(ctx, 4);
             Point centre;
             float radius;
-            if (!sphereOf(g, GPR_U32(ctx, 4), centre, radius))
+            if (!sphereOf(g, entity, centre, radius))
                 return false;
             const bool in = sphereInView(g, ad::kViewMatrix, centre, radius) ||
                             (Ps2FastRead8(rdram, ad::kMirrorOn) != 0u && sphereInView(g, ad::kMirrorMatrix, centre, radius));
+            visDbg("IV", entity, static_cast<int16_t>(g.read<int16_t>(entity + 0x22u)), in ? 1u : 0u);
             SET_GPR_U64(ctx, 2, in ? 1u : 0u);
             g.leave();
             return true;
@@ -203,12 +220,14 @@ namespace gtasa::eenative
         bool entityHidden(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const Guest g{rdram, ctx, runtime};
+            const uint32_t entity = GPR_U32(ctx, 4);
+            const auto dbgModel = [&]() { return static_cast<int16_t>(g.read<int16_t>(entity + 0x22u)); };
             const auto answer = [&](uint32_t result, uint32_t turns) {
+                visDbg("OC", entity, dbgModel(), result);
                 SET_GPR_U64(ctx, 2, result);
                 g.leave(turns);
                 return true;
             };
-            const uint32_t entity = GPR_U32(ctx, 4);
             const uint32_t count = g.gp(ad::kOccluderCount);
             Point centre;
             float radius;
@@ -264,7 +283,10 @@ namespace gtasa::eenative
                         return answer(1u, turns);
                 }
                 if (middle)
+                {
+                    visDbg("OCF", entity, dbgModel(), 0u);
                     return false; // its middle is hidden: the game looks at the model's corners
+                }
             }
             return answer(0u, turns);
         }
@@ -548,7 +570,14 @@ namespace gtasa::eenative
                 ++g_check[P].native;
                 return;
             }
+            const uint32_t entDbg = (P == kOccluded || P == kOnScreen) ? GPR_U32(ctx, 4) : 0u; // a0 before the original runs
             g_game[P](rdram, ctx, runtime);
+            if (entDbg && entDbg + 0x24u <= PS2_RAM_SIZE) // [dbg] the game's own answer when the native one handed over
+            {
+                int16_t model;
+                std::memcpy(&model, rdram + entDbg + 0x22u, 2);
+                visDbg(P == kOccluded ? "OCG" : "IVG", entDbg, model, GPR_U32(ctx, 2));
+            }
         }
 
         template <int P>
