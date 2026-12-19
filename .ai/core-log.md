@@ -88,3 +88,154 @@ No work remains for the stutter; the NVMe copy of the ISO (`gta-appimage-test/sa
 - User Test: N/A
 
 ---
+
+## 4 COMMIT Unreleased 2026-12-18T20:07:11-07:00
+
+#### Coming From:
+
+Unreleased ce7f705
+
+#### Purpose:
+
+Bring the fork's `main` up to date with upstream `main` 526a24b, whose `eaac995` commit already fixes the 0.1.2 AppImage `size_t` build defect, and record the resulting upstream status.
+
+#### Outcome:
+
+`git fetch upstream` showed upstream `main` at `526a24b` (`v0.1.2-16-g526a24b`), six commits past `7cb1caa` (`eaac995`, `e2e86f4`, `25ae34c`, `efe6405`, `cd52d69`, `526a24b`), and `git merge --no-edit upstream/main` merged it into fork `main` at merge commit `fc23a47` over `ce7f705` with no conflicts and 122 files changed; commit `eaac995` adds a global Linux-only `add_compile_options('$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include cstddef>')` at CMakeLists.txt lines 16-21 covering every C++ target including `ps2_vu1_fast.cpp` and the generated `vu1_fast_part*.cpp`, so it fixes issue #52 and supersedes the targeted extension in pull request #54 (`3c89455`, still open with its branch kept). `sh tools/hooks/pre-merge-gates.sh` passed all twelve commit gates on the merged tree (`docs`: 1466 links and mentions, 0 broken; `pack_abi` unchanged at `c91e44be5dd8e24e`). `.ai/core-reference.md` revised PKG-002, REP-002 and UPR-001 in place for the upstream fix and the new upstream state; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry four of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible source paths only under Files Modified, and allowed Status values.
+
+#### Next Steps:
+
+Pull request #54 is now redundant with upstream commit `eaac995`: flag the duplication to the maintainer or close the pull request if the user chooses, and delete the `fix/ps2_vu1_cstddef` branch from the fork only after #54 is merged or closed. The upstream items discussion #51 and issue #52 remain open awaiting the maintainer; no other work remains for this merge.
+
+#### Files Modified:
+
+- CMakeLists.txt
+- THIRD_PARTY_NOTICES.md
+- docs/AGENT_MODDING.md
+- docs/CLEO.md
+- docs/CONTROLS.md
+- docs/FEATURES.md
+- docs/ICON_PACKS.md
+- docs/MODS.md
+- docs/MOD_CATALOGUE.md
+- docs/MOD_INDEX.md
+- docs/MOD_PACKS.md
+- docs/PERFORMANCE.md
+- docs/PS2RECOMP_PATCHES.md
+- docs/README.md
+- docs/features.json
+- docs/icon-pack-template.zip
+- launcher/data/mods/gta-dark-knight-begins.json
+- launcher/lang/de.lang
+- launcher/lang/en.lang
+- launcher/lang/es.lang
+- launcher/lang/fr.lang
+- launcher/lang/id.lang
+- launcher/lang/it.lang
+- launcher/lang/pl.lang
+- launcher/lang/pt-BR.lang
+- launcher/lang/ru.lang
+- launcher/lang/tr.lang
+- launcher/model/mod_packs.cpp
+- launcher/model/mod_packs.h
+- launcher/model/mod_packs_data.h
+- launcher/model/mods_native.cpp
+- launcher/model/tasks.h
+- launcher/model/tasks_core.cpp
+- launcher/screens/mod_packs.cpp
+- launcher/screens/mod_packs.h
+- launcher/screens/mods.cpp
+- site/features.html
+- src/game/sa_addr.h
+- src/game/sa_cleo.cpp
+- src/game/sa_controls.cpp
+- src/game/sa_controls.h
+- src/game/sa_ee_anim.h
+- src/game/sa_ee_check.h
+- src/game/sa_ee_native.cpp
+- src/game/sa_ee_native.h
+- src/game/sa_ee_scene.cpp
+- src/game/sa_mod_datafiles.cpp
+- src/game/sa_mod_install.cpp
+- src/game/sa_mod_install.h
+- src/game/sa_modmgr.cpp
+- src/game/sa_mods.cpp
+- src/game/sa_timing.cpp
+- src/game/sa_touch.cpp
+- src/platform/CMakeLists.txt
+- src/platform/touch/embed_icons.cmake
+- src/platform/touch/icons/CREDITS.md
+- src/platform/touch/icons/action.svg
+- src/platform/touch/icons/aim.svg
+- src/platform/touch/icons/behind.svg
+- src/platform/touch/icons/brake.svg
+- src/platform/touch/icons/camera.svg
+- src/platform/touch/icons/crouch.svg
+- src/platform/touch/icons/enter.svg
+- src/platform/touch/icons/exit.svg
+- src/platform/touch/icons/fire.svg
+- src/platform/touch/icons/fire_gun.svg
+- src/platform/touch/icons/fire_heavy.svg
+- src/platform/touch/icons/fire_melee.svg
+- src/platform/touch/icons/fire_rifle.svg
+- src/platform/touch/icons/fire_shotgun.svg
+- src/platform/touch/icons/fire_smg.svg
+- src/platform/touch/icons/fire_sniper.svg
+- src/platform/touch/icons/fire_spray.svg
+- src/platform/touch/icons/fire_thrown.svg
+- src/platform/touch/icons/gas.svg
+- src/platform/touch/icons/h_brake.svg
+- src/platform/touch/icons/horn.svg
+- src/platform/touch/icons/jump.svg
+- src/platform/touch/icons/look_l.svg
+- src/platform/touch/icons/look_r.svg
+- src/platform/touch/icons/mission.svg
+- src/platform/touch/icons/pause.svg
+- src/platform/touch/icons/radio.svg
+- src/platform/touch/icons/sprint.svg
+- src/platform/touch/icons/thrust.svg
+- src/platform/touch/icons/weapon.svg
+- src/platform/touch/layouts/default.json
+- src/platform/touch/touch.cpp
+- src/platform/touch/touch.h
+- src/platform/touch/touch_controller.cpp
+- src/platform/touch/touch_controller.h
+- src/platform/touch/touch_icon_pack.cpp
+- src/platform/touch/touch_icon_pack.h
+- src/platform/touch/touch_icons.cpp
+- src/platform/touch/touch_icons.h
+- src/platform/touch/touch_internal.h
+- src/platform/touch/touch_layout.cpp
+- src/platform/touch/touch_layout.h
+- src/platform/touch/touch_overlay.cpp
+- src/settings/settings_layout.cpp
+- src/ui/lang/de.lang
+- src/ui/lang/en.lang
+- src/ui/lang/es.lang
+- src/ui/lang/fr.lang
+- src/ui/lang/pt-BR.lang
+- src/ui/lang/tr.lang
+- tests/anim_native/anim_native_test.cpp
+- third_party/PS2Recomp/ps2xRuntime/host_include/runtime/ps2_chain_async.h
+- third_party/PS2Recomp/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
+- third_party/PS2Recomp/ps2xRuntime/src/lib/ps2_memory.cpp
+- third_party/PS2Recomp/ps2xRuntime/src/lib/ps2_runtime.cpp
+- third_party/PS2Recomp/ps2xTest/src/ps2_chain_async_tests.cpp
+- tools/anim_native_check.py
+- tools/chain_async_check.py
+- tools/datafiles_check.py
+- tools/ee_verify_check.py
+- tools/i18n.py
+- tools/launcher_mods_mobile_check.py
+- tools/mod_packs.py
+- tools/mods.py
+- tools/mods_parity_check.py
+- tools/pair_natives.py
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
