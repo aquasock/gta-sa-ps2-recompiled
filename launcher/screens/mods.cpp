@@ -5,6 +5,7 @@
 #include "shell.h"
 #include "mod_profiles.h"
 #include "mod_packs.h"
+#include "model/mod_packs.h"
 #include "../../src/game/sa_mod_limits.h" // kMaxTotalBytes: what the game installs without asking
 #include "mod_keys.h"
 
@@ -52,6 +53,7 @@ namespace screens
             Conflicts,
             Inbox,
             Packs, // Mod packs: recipes, the three steps, the progress (mod_packs.cpp)
+            Catalogue, // single mods, the same recipes and steps
             Log,
             Profiles, // the phone's page of the profile bar (the desktop has it above the list)
         };
@@ -385,9 +387,32 @@ namespace screens
             return out;
         }
 
+        // A catalogue mod the game has not reported on yet (not tried): what the catalogue says of it ("" = nothing).
+        std::string catalogueBadge(const Json &m)
+        {
+            if (gtasa::modstatus::chipForKey(m["chip"].str()) != gtasa::modstatus::Chip::NotTried)
+                return {};
+            const launcher::modpacks::Recipe *r = launcher::modpacks::recipeById(m["pack_id"].str());
+            const std::string badge = r && r->mod ? launcher::modpacks::recipeBadge(*r) : std::string();
+            return badge == "untested" ? std::string() : badge;
+        }
+
         // the chip "does it work" (src/game/sa_mod_status.h says what each means) and its colour: grey says nothing is known, or nothing is wrong
-        gtasa::modstatus::Chip chipOf(const Json &m) { return gtasa::modstatus::chipForKey(m["chip"].str()); }
-        std::string modChipText(const Json &m) { return tr(gtasa::modstatus::chipText(chipOf(m))); }
+        gtasa::modstatus::Chip chipOf(const Json &m)
+        {
+            using gtasa::modstatus::Chip;
+            const std::string badge = catalogueBadge(m);
+            if (!badge.empty())
+                return badge == "works" ? Chip::Works : badge == "not_yet" ? Chip::NotSupported : Chip::Partly;
+            return gtasa::modstatus::chipForKey(m["chip"].str());
+        }
+        std::string modChipText(const Json &m)
+        {
+            const std::string badge = catalogueBadge(m); // in the catalogue card's own words
+            if (!badge.empty())
+                return badge == "works" ? tr("Works") : badge == "not_yet" ? tr("Does not work") : tr("Works in part");
+            return tr(gtasa::modstatus::chipText(chipOf(m)));
+        }
         Color chipColor(const Json &m)
         {
             using gtasa::modstatus::Chip;
@@ -402,6 +427,8 @@ namespace screens
         }
         std::string chipReason(const Json &m)
         {
+            if (!catalogueBadge(m).empty())
+                return tr("From the mod catalogue. The game has not run with it yet.");
             const char *why = gtasa::modstatus::reasonText(m["why"].str());
             return *why ? trf(why, {std::to_string(int(m["why_n"].num())), m["why_name"].str()}) : std::string();
         }
@@ -797,12 +824,12 @@ namespace screens
         }
     }
 
-    bool modsShowsPacks() { return g_page.section == Section::Packs; }
+    bool modsShowsPacks() { return g_page.section == Section::Packs || g_page.section == Section::Catalogue; }
 
     void showModsSection(const std::string &which)
     {
         g_page.section = which == "cleo" ? Section::Cleo : which == "conflicts" ? Section::Conflicts
-                         : which == "inbox" ? Section::Inbox : which == "packs" ? Section::Packs : which == "log" ? Section::Log : Section::All;
+                         : which == "inbox" ? Section::Inbox : which == "packs" ? Section::Packs : which == "catalogue" ? Section::Catalogue : which == "log" ? Section::Log : Section::All;
         if (which == "packs")
             modpacks::cannedState(sa_env::strOr("SA_LAUNCHER_PACKS_DEMO")); // pictures: a canned state of the page ("" nothing)
         if (which == "selected")
@@ -1710,9 +1737,9 @@ namespace screens
         // The touch page's title line is a switch: the player's mods, the mod packs to get, the profiles. The y under it.
         float touchTabs(float x0, float w, float y)
         {
-            const Section sections[] = {Section::All, Section::Packs, Section::Profiles};
-            int at = g_page.section == Section::Packs ? 1 : g_page.section == Section::Profiles ? 2 : 0;
-            if (ui::segmented("#mods-tabs", {x0, y - px(4), w, px(theme::minTap())}, {tr("Mods"), tr("Mod packs"), tr("Profile")}, at))
+            const Section sections[] = {Section::All, Section::Catalogue, Section::Packs, Section::Profiles};
+            int at = g_page.section == Section::Catalogue ? 1 : g_page.section == Section::Packs ? 2 : g_page.section == Section::Profiles ? 3 : 0;
+            if (ui::segmented("#mods-tabs", {x0, y - px(4), w, px(theme::minTap())}, {tr("Mods"), tr("Catalogue"), tr("Mod packs"), tr("Profile")}, at))
             {
                 g_page.section = sections[at];
                 g_page.filtersOpen = false;
@@ -1720,17 +1747,46 @@ namespace screens
             return y + px(theme::minTap() + 4);
         }
 
+        // The tinted box of a message with buttons under it (the two below): draws it, says where the buttons go; its height.
+        float messageBox(float x, float y, float w, const std::string &text, Color tint, float &buttonsAt)
+        {
+            const float textH = ui::paragraphHeight(kFontBody, px(theme::smallText()), w - px(24), text);
+            const float h = px(12) + textH + px(10) + px(theme::tap(38)) + px(12);
+            rect({x, y, w, h}, withAlpha(tint, 0.10f), px(12));
+            ui::paragraph(kFontBody, px(theme::smallText()), {x + px(12), y + px(12), w - px(24), 0}, theme::kText, text);
+            buttonsAt = y + px(12) + textH + px(10);
+            return h;
+        }
+
+        // After an install from anywhere else than its card: which catalogue mod that was, and what is known to be wrong with it.
+        float recognisedBar(App &app, float x, float y, float w)
+        {
+            namespace mp = launcher::modpacks;
+            const mp::Recipe *r = app.modsBusy() || !app.modsError.empty() || g_page.section == Section::Catalogue ? nullptr : mp::recipeById(app.modsRecognised);
+            if (!r)
+                return 0;
+            const std::string badge = mp::recipeBadge(*r);
+            std::string text = trf("Recognised from the catalogue: {0}.", {r->name}) + " " +
+                               (badge == "works" ? tr("Works") : badge == "works_in_part" ? tr("Works in part") : badge == "not_yet" ? tr("Does not work") : tr("Not tried yet"));
+            for (const std::string &issue : r->knownIssues)
+                text += "\n\xE2\x80\xA2 " + tr(issue);
+            const float bh = px(theme::tap(38));
+            float by = 0;
+            const float h = messageBox(x, y, w, text, theme::kTeal, by);
+            const std::string ok = tr("Close");
+            if (ui::button(ok, {x + px(12), by, ui::buttonWidth(ok), bh}, ButtonStyle::Ghost))
+                app.modsRecognised.clear();
+            return h + px(8);
+        }
+
         // a mod over the size limit: the installer's question and its two answers (yes = the same command with --big); its height
         float askBigBar(App &app, float x, float y, float w)
         {
             if (app.modsAsk.empty() || app.modsBusy())
-                return 0;
+                return recognisedBar(app, x, y, w);
             const float bh = px(theme::tap(38));
-            const float textH = ui::paragraphHeight(kFontBody, px(theme::smallText()), w - px(24), app.modsAsk);
-            const float h = px(12) + textH + px(10) + bh + px(12);
-            rect({x, y, w, h}, withAlpha(theme::kAmber, 0.10f), px(12));
-            ui::paragraph(kFontBody, px(theme::smallText()), {x + px(12), y + px(12), w - px(24), 0}, theme::kText, app.modsAsk);
-            const float by = y + px(12) + textH + px(10);
+            float by = 0;
+            const float h = messageBox(x, y, w, app.modsAsk, theme::kAmber, by);
             const std::string yes = tr("Install anyway"), no = tr("Not now");
             const float yw = ui::buttonWidth(yes), nw = ui::buttonWidth(no);
             if (ui::button(yes, {x + px(12), by, yw, bh}, ButtonStyle::Primary, 0, !app.busy()))
@@ -1865,11 +1921,12 @@ namespace screens
             }
 
             // Mod packs: a page of its own with its own scroll (the title row here, the cards under it)
-            if (pg.section == Section::Packs)
+            if (pg.section == Section::Packs || pg.section == Section::Catalogue)
             {
                 float y = r.y + px(10);
                 y = touchTabs(x0, w, y) + px(6);
-                modpacks::draw(app, {x0 - px(4), y, w + px(8), r.bottom() - y});
+                y += askBigBar(app, x0, y, w);
+                modpacks::draw(app, {x0 - px(4), y, w + px(8), r.bottom() - y}, pg.section == Section::Catalogue);
                 return;
             }
 
@@ -2144,7 +2201,7 @@ namespace screens
 
         // ---- the sidebar --------------------------------------------------------------------------------------------------
         float sideW = px(184); // wider when a language or the interface size needs it, so no name is cut
-        for (const std::string &name : {tr("All mods"), tr("CLEO scripts"), tr("Conflicts"), tr("Inbox"), tr("Mod packs"), tr("Boot log")})
+        for (const std::string &name : {tr("All mods"), tr("CLEO scripts"), tr("Conflicts"), tr("Inbox"), tr("Catalogue"), tr("Mod packs"), tr("Boot log")})
             sideW = std::max(sideW, measure(kFontSemibold, px(theme::bodyText()), name) + px(108));
         for (const std::string &name : {tr("Mods folder"), tr("Inbox folder")})
             sideW = std::max(sideW, ui::buttonWidth(name, theme::icon::kFolder) + px(32));
@@ -2165,6 +2222,7 @@ namespace screens
             item(tr("CLEO scripts"), theme::icon::kCode, cleo, Section::Cleo);
             item(tr("Conflicts"), theme::icon::kWarning, conflicts, Section::Conflicts, true);
             item(tr("Inbox"), theme::icon::kDownload, waiting, Section::Inbox);
+            item(tr("Catalogue"), theme::icon::kSearch, 0, Section::Catalogue);
             item(tr("Mod packs"), theme::icon::kList, 0, Section::Packs);
             item(tr("Boot log"), theme::icon::kDocument, 0, Section::Log);
             // the folders
@@ -2272,8 +2330,8 @@ namespace screens
         const Rect body{main.x, y, main.w, main.bottom() - y};
         if (pg.section == Section::Log)
             logSection(app, body);
-        else if (pg.section == Section::Packs)
-            modpacks::draw(app, body);
+        else if (pg.section == Section::Packs || pg.section == Section::Catalogue)
+            modpacks::draw(app, body, pg.section == Section::Catalogue);
         else if (pg.section == Section::Inbox)
         {
             const ui::Id scroll = ui::id("#mods-inbox");

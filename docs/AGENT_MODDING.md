@@ -41,7 +41,7 @@ Against a running game (control channel, `tools/gamectl.py`; a windowed or hidde
 | `mods report [MOD]` | what the loader did with every file: loaded / merged / overridden / pc-format / unsupported / planned. The first thing to read |
 | `mods list`, `mods conflicts`, `mods reload` | the mods and their files, conflicts, rescan |
 | `mods install PATH [one]` | install now (blocking) |
-| `mods allow NAME`, `mods deny NAME` | the "Allow" step for script access; never allowed silently |
+| `mods allow NAME`, `mods deny NAME` | give or take back script access (on by default; the other permissions stay off) |
 | `lua list`, `lua log [MOD]`, `lua reload [MOD]` | script mods, their log, restart |
 | `lua exec MOD CODE` | run Lua inside a running mod: `lua exec my-mod return player.position()` |
 | `native list`, `native OPCODE ARG...` | the game commands `game.native` knows |
@@ -61,6 +61,10 @@ with gamectl.HiddenGame(exe, iso, data, port, mods=["path/to/my-mod"]) as g:   #
 Run one game at a time, give the boot a long timeout (a run can queue behind others), and keep `SA_LUA_WATCHDOG_MS` /
 `SA_LUA_MEM_MB` at their defaults when you test a script. Before writing a helper or using a game address, search for an
 existing one: [HELPERS.md](HELPERS.md) (`python3 tools/find_helper.py WORDS`).
+
+## Got a mod working? Offer it in the launcher
+
+Add it to **Mods > Catalogue**: follow [MOD_CATALOGUE.md](MOD_CATALOGUE.md), also when it only works in part.
 
 ## Public rules for a mod and a pull request
 

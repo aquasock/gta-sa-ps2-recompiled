@@ -1814,6 +1814,13 @@ namespace gtasa::mods
             std::string granted = managerAllow.count(lower(m.name)) ? managerAllow[lower(m.name)] : std::string();
             for (const std::string &v : iniValues(m.dir / "mod.ini", "permissions"))
                 granted += "," + lower(v);
+            // script access is on unless revoked (sa_cleo.cpp modAllows)
+            static const bool byDefault = sa_env::defaultOn("SA_MODS_ALLOW");
+            if (granted.find("no_globals") != std::string::npos)
+                for (size_t at; (at = granted.find("cleo_globals")) != std::string::npos;)
+                    granted.erase(at, 12);
+            else if (byDefault && scripts)
+                granted += ",cleo_globals";
             for (const char *p : {"cleo_globals", "cleo_any", "cleo_memory", "native_any"})
                 if (granted.find(p) != std::string::npos)
                     m.allowed.push_back(p);
@@ -2638,7 +2645,7 @@ namespace gtasa::mods
                 FileReport &fr = reportOf(slots[i]);
                 fr.status = FileStatus::Merged;
                 fr.detail = std::string("merged into ") + key + " (" + merge::kindName(kind) + "): " + std::to_string(r.changed) + " lines changed, " +
-                            std::to_string(r.added) + " added" + (r.misfits ? ", " + std::to_string(r.misfits) + " misfit lines NOT applied (column count differs from the PS2 format)" : "") + (r.conflicts ? ", " + std::to_string(r.conflicts) + " conflicts (the later mod wins)" : "");
+                            std::to_string(r.added) + " added" + (r.misfits ? ", " + std::to_string(r.misfits) + " misfit lines NOT applied (the PS2 game cannot take them; see the guard lines)" : "") + (r.conflicts ? ", " + std::to_string(r.conflicts) + " conflicts (the later mod wins)" : "");
             }
             if (r.conflicts > 0)
             {
@@ -3501,11 +3508,13 @@ namespace gtasa::mods
             std::stringstream ss(cur);
             std::string t;
             while (std::getline(ss, t, ','))
-                if (!trim(t).empty() && lower(trim(t)) != lower(perm))
+                if (!trim(t).empty() && lower(trim(t)) != lower(perm) && !(lower(perm) == "cleo_globals" && lower(trim(t)) == "no_globals"))
                     parts.push_back(trim(t));
         }
         if (on)
             parts.push_back(perm);
+        else if (lower(perm) == "cleo_globals")
+            parts.push_back("no_globals"); // on by default: taking it back is written down
         std::string joined;
         for (const std::string &t : parts)
             joined += (joined.empty() ? "" : ",") + t;

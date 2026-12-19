@@ -50,8 +50,8 @@ def demo_checks(work, env):
         return
     hits = run(work, env, "filters", lh.tap(*lh.center(f), 0.6))
     check(lh.find_hit(hits, "Done") is not None and lh.find_hit(hits, "Clear filters", enabled=False) is not None, "the filter button opens its panel")
-    tabs = all(lh.find_hit(base, x) for x in ("Mods", "Mod packs", "Profile"))
-    check(tabs, "the top has the switch between Mods, Mod packs and Profile")
+    tabs = all(lh.find_hit(base, x) for x in ("Mods", "Catalogue", "Mod packs", "Profile"))
+    check(tabs, "the top has the switch between Mods, Catalogue, Mod packs and Profile")
     opened = run(work, env, "pack", lh.tap(*lh.center(p), 0.6))
     parts = [h for h in lh.find_all(opened, "#row") if h.x > p.x + 8]
     check(len(parts) == 2 and not [h for h in lh.find_all(base, "#row") if h.x > p.x + 8], "a tap on the pack shows its 2 parts, indented")
@@ -108,20 +108,20 @@ def script_access(work):
     if not row:
         return
     open_page = lh.tap(*lh.center(row), 1.6)
-    allow = lh.find_hit(run(work, env, "script-page", open_page, wait=2.4, demo=False), "Allow script access")
-    check(allow is not None, "its page offers Allow script access")
-    if not allow:
+    revoke = lh.find_hit(run(work, env, "script-page", open_page, wait=2.4, demo=False), "Revoke script access")
+    check(revoke is not None, "access is on by default: its page offers Revoke script access")
+    if not revoke:
         return
-    run(work, env, "script-allow", lh.join(open_page, lh.tap(*lh.center(allow), 2.6)), wait=3.4, demo=False)
+    run(work, env, "script-revoke", lh.join(open_page, lh.tap(*lh.center(revoke), 2.6)), wait=3.4, demo=False)
     ini = os.path.join(mods, "modmanager.ini")
     text = open(ini).read() if os.path.isfile(ini) else ""
-    check("Script Mod=cleo_globals" in text, "Allow writes [allow] Script Mod=cleo_globals")
-    revoke = lh.find_hit(run(work, env, "script-page2", open_page, wait=2.4, demo=False), "Revoke script access")
-    check(revoke is not None, "after that the page offers Revoke script access")
-    if revoke:
-        run(work, env, "script-revoke", lh.join(open_page, lh.tap(*lh.center(revoke), 2.6)), wait=3.4, demo=False)
+    check("Script Mod=no_globals" in text, "Revoke writes [allow] Script Mod=no_globals")
+    allow = lh.find_hit(run(work, env, "script-page2", open_page, wait=2.4, demo=False), "Allow script access")
+    check(allow is not None, "after that the page offers Allow script access")
+    if allow:
+        run(work, env, "script-allow", lh.join(open_page, lh.tap(*lh.center(allow), 2.6)), wait=3.4, demo=False)
         text = open(ini).read() if os.path.isfile(ini) else ""
-        check("cleo_globals" not in text, "Revoke takes it out again")
+        check("Script Mod=cleo_globals" in text, "Allow gives it back")
 
 
 def main():

@@ -927,6 +927,64 @@ def split_cleo(side):
     return outs
 
 
+# a zip inside a mod that holds only sounds in bank folders (the PC readme says to import them with a tool): unpacked
+SOUND_ZIP_FILE = re.compile(r"(?:.*?/)??((?:(?:genrl|feet|pain_a|spc_ea|spc_fa|spc_ga|spc_na|spc_pa)/)?bank_\d+/[^/]+\.(?:wav|ogg|mp3))$", re.I)
+
+
+def sound_zip_files(path):
+    """[(entry's path, path inside the mod)] when the zip at `path` holds bank sounds and nothing else but text files, else []."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            names = [safe_member(entry_name(i)) for i in z.infolist() if not i.is_dir()]
+    except (OSError, zipfile.BadZipFile, UnicodeDecodeError, NotImplementedError):
+        return []
+    out = []
+    for rel in names:
+        if rel is None:
+            return []
+        if not rel or ext(rel) in (".txt", ".url", ".nfo") or rel.startswith("__MACOSX/") or os.path.basename(rel) in (".DS_Store", "Thumbs.db"):
+            continue
+        hit = SOUND_ZIP_FILE.match(rel)
+        if not hit:
+            return []
+        out.append((rel, hit.group(1)))
+    return out
+
+
+def add_sound_zips(staging, outs, fallback):
+    """The sound zips in `staging` unpacked into the mod they came with: the deepest one that holds the zip, else the only
+    one (a zip beside the game folder of the download); with no other mod file the sounds are a mod of their own. A zip
+    beside a pack of several mods stays where it is."""
+    zips = []
+    for base, _, files in os.walk(staging):
+        zips += [os.path.join(base, f) for f in sorted(files) if ext(f) == ".zip"]
+    for path in sorted(zips):
+        sounds = sound_zip_files(path)
+        if not sounds:
+            continue
+        holding = [o[0] for o in outs if path.startswith(o[0] + os.sep)]
+        if holding:
+            owner = max(holding, key=len)
+        elif len(outs) == 1:
+            owner = outs[0][0]
+        elif not outs:
+            owner = os.path.join(staging, ".sounds")
+            os.makedirs(owner)
+            outs.append((owner, fallback, ""))
+        else:
+            continue
+        work = os.path.join(staging, ".sound-zip")
+        unzip(path, work, staging)
+        for rel, to in sounds:
+            target = os.path.join(owner, *to.split("/"))
+            if not os.path.exists(target):  # a loose file of the mod wins over the zip's
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                os.replace(os.path.join(work, *rel.split("/")), target)
+        shutil.rmtree(work, ignore_errors=True)
+        NOTES.append("Unpacked the sounds in " + os.path.basename(path))
+        os.remove(path)
+
+
 def place(staging, fallback, root, one, source_name):
     """The unpacked tree in `staging` moved into the mods folder as one mod or several (sa_modmgr.cpp place)."""
     remove_junk(staging)
@@ -983,12 +1041,23 @@ def place(staging, fallback, root, one, source_name):
             consider(m, os.path.basename(m))
     elif holds_useful(top):
         consider(top, candidate or fallback)
+    leave_out(staging, PACK.get("leave_out", []))
+    add_sound_zips(staging, outs, fallback)
     if not outs:
         tc.fail("no mod files found (expected .dff .txd .ide .dat .cfg .ifp .col or .lua files, or a game-tree folder like "
                 "models/ or data/)", "mod_empty")
     if sides and not PACK.get("name"):
         PACK["_default_name"] = fallback  # a whole PC game folder: its parts are one pack, named after the file
     return finish_place(root, outs, prios, source_name), packs
+
+
+def leave_out(staging, names):
+    """A catalogue entry's "leave_out" step: files of these names (case ignored) are not installed."""
+    wanted = {n.lower() for n in names}
+    for base, _, files in os.walk(staging):
+        for f in files:
+            if f.lower() in wanted:
+                os.remove(os.path.join(base, f))
 
 
 def pack_options():
@@ -1525,6 +1594,15 @@ def install_inbox(big=False):
              **({"ask_big": question} if question else {}))
 
 
+def access_of(granted, path):
+    """The [allow] line as the game reads it: script access is on for a mod with scripts unless revoked (no_globals)."""
+    parts = [t.strip() for t in granted.split(",") if t.strip()]
+    low = [t.lower() for t in parts]
+    if "no_globals" not in low and "cleo_globals" not in low and os.path.isdir(os.path.join(path, "cleo")) and os.environ.get("SA_MODS_ALLOW") != "0":
+        parts.append("cleo_globals")
+    return ",".join(t for t in parts if t.lower() != "no_globals")
+
+
 def listing():
     root = mods_root()
     state = read_state(root)
@@ -1553,7 +1631,7 @@ def listing():
                      "left_off": mod_status.low(name) in left_off.get(pack_key(ini), ()),
                      "author": ini.get("author", ""), "version": ini.get("version", ""), "path": path,
                      "description": ini.get("description", ""), "homepage": ini.get("homepage", ""),
-                     "priority": priority, "added": added, "allowed": allowed.get(name.lower(), ""),
+                     "priority": priority, "added": added, "allowed": access_of(allowed.get(name.lower(), ""), path),
                      "wants_script": os.path.isdir(os.path.join(path, "cleo")) or "cleo_globals" in ini.get("permissions", ""),
                      "_files": mod_files(path), "_status": status, "_id": ini.get("id", ""), "_permissions": ini.get("permissions", "")})
     # conflicts: another mod that replaces the same file names; the higher priority (then the later name) wins
@@ -1745,9 +1823,8 @@ def switch_script_access(name, on):
     state = read_state(root)
     perm = "cleo_globals"
     at = next((kv for kv in state["allow"] if kv[0].lower() == name.lower()), None)
-    parts = [t.strip() for t in (at[1] if at else "").split(",") if t.strip() and t.strip().lower() != perm]
-    if on:
-        parts.append(perm)
+    parts = [t.strip() for t in (at[1] if at else "").split(",") if t.strip() and t.strip().lower() not in (perm, "no_globals")]
+    parts.append(perm if on else "no_globals")  # on by default: a revoke is written down
     if at:
         at[1] = ",".join(parts)
     else:
@@ -1844,6 +1921,7 @@ def main():
     i.add_argument("--leave-off", action="append", default=[], help="a part of the pack that is installed switched off (repeatable)")
     i.add_argument("--priority", action="append", default=[], help="PART=N load priority 0-100 (repeatable)")
     i.add_argument("--skip", action="append", default=[], help="a part of a PC game folder that is not installed (its folder's name holds this; repeatable)")
+    i.add_argument("--leave-out", action="append", default=[], help="a file of this name is not installed (repeatable)")
     i.add_argument("--replace", action="append", default=[], help="mods of other packs with this in their name are set aside when the install brings one (repeatable)")
     for p in (i, sub.add_parser("install-inbox", parents=[after])):
         p.add_argument("--big", action="store_true", help="yes, install a zip or folder over %d MB" % (MAX_TOTAL >> 20))
@@ -1879,7 +1957,7 @@ def main():
             if not sep or not v.strip().lstrip("-").isdigit():
                 tc.fail("--priority wants PART=NUMBER", "bad_arguments")
             prio[k] = int(v)
-        PACK.update({"id": a.pack_id, "name": a.pack_name, "version": a.pack_version, "leave_off": a.leave_off, "priority": prio, "skip": a.skip, "replace": a.replace})
+        PACK.update({"id": a.pack_id, "name": a.pack_name, "version": a.pack_version, "leave_off": a.leave_off, "priority": prio, "skip": a.skip, "replace": a.replace, "leave_out": a.leave_out})
         install_many(a.path, a.one, a.big)
     elif a.cmd == "cleanup":
         cleanup()

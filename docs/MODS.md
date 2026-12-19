@@ -56,7 +56,7 @@ Dropping a file on the game window still works on a computer, and `mods install 
 With a data home set (`src/util/sa_home.h`) the desktop folder is that home's `data/mods`; `SA_MODS_DIR` / `mods_dir=` override everywhere.
 
 **Mod packs and the progress of a big install.** The launcher's **Mods > Mod packs** page walks through a big pack: get it from the
-author's page (we never host or download it), choose the file, install. What it knows about a pack is a small recipe
+author's page (we never host or download it), choose the file, install. **Mods > Catalogue** does the same for single mods. What it knows about a pack is a small recipe
 ([MOD_PACKS.md](MOD_PACKS.md)). `python3 tools/mods.py install FILE --progress json` prints `@sa` lines with real numbers: a
 `stage` (`check`, `space`, `unpack`, `sort`, `finish`) and `progress` lines with `bytes_done` / `bytes_total`, `mods_done` /
 `mods_total` and the `mod` being written. The free space is checked before anything is written (`no_space`, and `SA_MODS_FREE_BYTES`
@@ -86,10 +86,7 @@ with a file over the limits ("What the installer does") is left out whole with t
 at the top or one or two wrapper folders down. A folder of a pack that holds its own `.img` next to sub folders stays one mod. The
 in-game installer and the phone installer (C++) follow the same rules (`python3 tools/mods_parity_check.py`). Test: `python3 tools/mods_gamefolder_check.py`. What the pack's parts do here: [MOD_INDEX.md](MOD_INDEX.md) "Packs".
 
-**Permissions ("Allow"):** a mod with CLEO scripts shows a **WANTS** line (script access, `cleo_globals`) in its details. Press
-**A** (or click "Allow script access") to allow it: stored in `modmanager.ini [allow]`, the scripts restart at once, A again takes
-it back. Nothing is allowed silently. Same from the control channel: `mods allow NAME`, `mods deny NAME`. A `mod.ini` line
-`permissions=cleo_globals` still works. The launcher's Mods page has the same buttons on a mod that wants script access (**Allow script access** / **Revoke script access**, also `python3 tools/mods.py allow NAME` / `revoke NAME`): it writes the same `[allow]` line with the game closed, and the scripts start at the next start of the game. `SA_MODS_ALLOW=0` = only `mod.ini`.
+**Script access:** a mod with CLEO scripts may change the game's script variables (`cleo_globals`) without being asked. To take it back, open the mod and press **Revoke script access** (in the game: the mod's details, **A**; `mods deny NAME`; `python3 tools/mods.py revoke NAME`): `modmanager.ini [allow]` then holds `no_globals` for it. **Allow script access** gives it again. The other permissions (`cleo_any`, `cleo_memory`, `native_any`) are never given by default. `SA_MODS_ALLOW=0` = the old rule, only `mod.ini`.
 
 ## How SA modding normally works, and how this differs
 
@@ -644,6 +641,7 @@ file is always the base (`merge=0` does not apply to these). `SA_MODS_DATAFILES=
 | `popcycle.dat` | zone, Weekday / Weekend, row | same layout | rows replace the disc's; 22-25 numbers a row accepted, other counts / non-numbers refused |
 | `plants.dat`, `procobj.dat`, `shopping.dat`, `statdisp.dat` | surface + plant definition; surface + object; section path + item; stat + condition + occurrence | same layout | changed lines replace the disc's, other column counts and new lines refused |
 | `animgrp.dat` | group name | same layout | the animation names of a group replace the disc's; another file name, type or animation count refused |
+| `stream.ini` (in the disc's root) | setting name | the PC game's copy holds PC tuning under the same names | a changed setting counts only in range: `pe_lightchangerate` 0 to 0.01, `pe_lightingbasecap` and `pe_lightingbasemult` 0 to 1 (disc 0.35 and 0.4; a pack's 10.35 and 10.5 turned the outdoor world white), border sizes 0 to 64, `pe_bRadiosity` 0 or 1, `def_brightness_*` 0 to 512. `memory`, `devkit_memory` and `vehicles` always stay the disc's (the port has its own model memory setting) |
 | `water.dat`, `water1.dat`, `decision/allowed/*.ped|.grp` | whole file | the console's `water.dat` / decision files are compiled tables (`data values2:`); the PC `water.dat` is a text quad table (`processed`) | the mod's file is used only when it starts like the disc's; the PC `water.dat` is refused (not converted) |
 
 Not on the disc, so a mod's copy matches no file and is listed as unmatched ("matches no file of the disc"): `particle.cfg`,
@@ -1081,6 +1079,10 @@ Thumbnails: a later step can draw a picture of a PC model itself (an offscreen t
 per card (and again after `invalidateThumbnail(folder)`).
 
 ## Sounds
+
+**A zip of sounds inside a mod.** Some PC mods ship their sounds as a second `.zip` (`SoundFX.zip`) to import with a PC tool. When that
+zip holds only `Bank_N/` sound files (and text files), installing the mod unpacks it into the mod; there is nothing to do by hand.
+Any other zip inside a mod is not opened.
 
 Sound effects - engines, horns, gunshots, doors, anything in the game's sound banks - can be replaced by `.wav` (PCM 8 / 16 /
 24 / 32 bit, float, ADPCM; any rate, mono or stereo), `.ogg` (Vorbis) or `.mp3` files, in the layout PC sound mods use:

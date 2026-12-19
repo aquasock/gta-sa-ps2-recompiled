@@ -11,6 +11,13 @@ pack is a **recipe**: one small JSON file in [`launcher/data/mod_packs/`](../lau
 Keep 1 GB of the disk free on top of that, and room for the download itself. With less memory the game keeps fewer HD textures at a
 time: you see its own textures for a moment more often.
 
+## The catalogue: single mods
+
+**Mods > Catalogue** is the same thing for one mod: a searchable list, each entry with how much of it works, a link to its page
+and the same three steps. An entry is a recipe in [`launcher/data/mods/`](../launcher/data/mods/) with the same keys as a pack's. Only mods somebody ran get an
+entry, and the badge comes from its parts. Nothing of a mod is hosted: the player gets the file from the author.
+How to prepare one: [MOD_CATALOGUE.md](MOD_CATALOGUE.md).
+
 ## How to install a pack
 
 1. Open the launcher, go to **Mods**, then **Mod packs**, and press the pack's row.
@@ -100,10 +107,12 @@ A recipe is data. Any key that is not listed here is refused, as is code, markup
 | `page_note` | with a `page`: where the download is on it (optional). When `page` is `null`: what to search for |
 | `summary`, `credits` | what it is; who owns the parts (`null` when `authors` says it) |
 | `download_mb`, `unpacked_mb`, `min_memory_mb` | whole numbers, or `null` when not known. Never a guess. `unpacked_mb` is what is written here, without the parts that are a `choice` |
-| `recognise` | how to tell the file: `layout` (`game_folder`, `any`, or `single`: the file holds this mod and nothing else, in whatever folders), `folder_names` (lower-case; parts of the names of the folders inside `modloader/`; for `single` whole words in any folder or file name), `min_names` (how many must be found), `file_names` (lower-case; words in the downloaded file's name, for "Look in Downloads" and a second chance), `size_mb_min` / `size_mb_max` or `null`. Names inside the archive, never a hash alone: versions change |
+| `recognise` | how to tell the file: `layout` (`game_folder`, `any`, or `single`: the file holds this mod and nothing else, in whatever folders), `folder_names` (lower-case; parts of the names of the folders inside `modloader/`; for `single` whole words in any folder or file name), `min_names` (how many must be found), `file_names` (lower-case; words in the downloaded file's name, for "Look in Downloads" and a second chance), `size_mb_min` / `size_mb_max` or `null`, `inside` (lower-case paths of files in the archive: all present is a sure match). Names inside the archive, never a hash alone: versions change |
 | `platforms` | `windows`, `macos`, `linux`, `android`, `ios`: `works`, `works_in_part`, `not_yet`, `untested` or `limited` (phones: the memory and space limit is shown instead of a promise) |
 | `parts` | one line each: `match` (a part's name, matched in the folder names; `null` for everything else), `main` (does the pack stand or fall with it), `status` (`works`, `partly`, `not_yet`, `untested`), `leave_off` (installed but switched off at first), `priority` (0 to 100, load order), `note` (one short sentence about what is missing, or `null`: the page lists such parts by name under their status), `choice` (`true`: a part of many gigabytes the player can leave out on the page; needs `unpacked_mb`, what it takes on the disk; `memory_mb` is the memory a computer should have for it). A choice starts on where there is room for it, else off |
 | `never_installed` | `what` and `note`: what is never installed (plug-ins) |
+| `known_issues` | short lines about what is wrong, shown on the card (optional) |
+| `steps` | fixed things the launcher does (optional): `{"do": "leave_out", "file": "name"}` ([MOD_CATALOGUE.md](MOD_CATALOGUE.md)) |
 | `performance_note` | one sentence or `null` |
 | `source` | where the statuses come from |
 

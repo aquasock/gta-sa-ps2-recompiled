@@ -335,7 +335,9 @@ def chips(exe, scratch):
     with open(os.path.join(root, mod_status.RESULTS), "w", encoding="utf-8", newline="\n") as o:
         o.write(text)
     with open(os.path.join(root, "modmanager.ini"), "w", encoding="utf-8") as o:
-        o.write("[enabled]\nOff=0\n[allow]\n" + "".join("%s=cleo_globals\n" % n for n in cases if "access given" in n))
+        # access is on by default: the two records written without it need a revoke to stay as the game left them
+        o.write("[enabled]\nOff=0\n[allow]\n" + "".join("%s=cleo_globals\n" % n for n in cases if "access given" in n)
+                + "script stops=no_globals\nscript waits for access=no_globals\n")
     answers = {"python": run_python(root, ["list"]), "native": run_native(exe, root, ["list"])}
     for side, answer in answers.items():
         got = {unicodedata.normalize("NFC", m["name"]): "%s %s" % (m["chip"], m["why"]) for m in answer.get("mods", [])}
@@ -436,6 +438,36 @@ def main():
             sources.append("tiny.rar")
         for name in sources:
             fresh("install " + name, ["install", os.path.join(src, name)])
+        # a zip of bank sounds inside the download, beside the game folder: unpacked into the mod; other zips stay shut
+        def inner(entries):
+            path = os.path.join(scratch, "inner.zip")
+            make_zip(path, dict(entries))
+            with open(path, "rb") as f:
+                return f.read()
+
+        sounds = inner([("Bank_076/sound_001.wav", b"RIFF1"), ("x/GENRL/Bank_109/sound_002.wav", b"RIFF2"), ("how.txt", b"use a tool")])
+        other = inner([("Bank_076/sound_001.wav", b"RIFF1"), ("models/a.dff", b"d")])
+        cases = {"sndmod.zip": [("Pack/GTA San Andreas/models/a.dff", b"d"), ("Pack/SoundFX.zip", sounds), ("Pack/extra.zip", other)],
+                 "sndonly.zip": [("Only/SoundFX.zip", sounds), ("Only/read.txt", b"r")]}
+        make_zip(os.path.join(src, "leave.zip"), {"Mod/a.dff": b"d", "Mod/Bad.TXD": b"t", "Mod/cleo/bad.cs": b"c"})
+        fresh("leave-out", ["install", os.path.join(src, "leave.zip"), "--leave-out", "bad.txd", "--leave-out", "bad.cs"])
+        for side, run in (("python", run_python), ("native", lambda r, a: run_native(exe, r, a))):
+            root = os.path.join(scratch, side + "leave", "mods")
+            os.makedirs(root)
+            run(root, ["install", os.path.join(src, "leave.zip"), "--leave-out", "bad.txd", "--leave-out", "bad.cs"])
+            left = sorted(f.lower() for _, _, fs in os.walk(root) for f in fs)
+            if "a.dff" not in left or "bad.txd" in left or "bad.cs" in left:
+                fail("%s: the files a leave_out step names are still there (%s)" % (side, left))
+        for name, entries in cases.items():
+            make_zip(os.path.join(src, name), dict(entries))
+            fresh("install " + name, ["install", os.path.join(src, name)])
+            for side, run in (("python", lambda r, a: run_python(r, a)), ("native", lambda r, a: run_native(exe, r, a))):
+                root = os.path.join(scratch, side + name, "mods")
+                os.makedirs(root)
+                run(root, ["install", os.path.join(src, name)])
+                found = {os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/").split("/", 1)[-1] for d, _, fs in os.walk(root) for f in fs}
+                if not {"Bank_076/sound_001.wav", "GENRL/Bank_109/sound_002.wav"} <= found or "SoundFX.zip" in found:
+                    fail("%s %s: the sounds are not unpacked (%s)" % (side, name, sorted(found)))
         for name in ("name437.zip", "nameutf8.zip"):
             root = os.path.join(scratch, name, "mods")
             os.makedirs(root)

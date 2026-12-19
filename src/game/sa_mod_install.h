@@ -68,6 +68,7 @@ namespace gtasa::modinstall
         std::vector<std::string> leaveOff;                    // parts installed but switched off (new ones only)
         std::vector<std::pair<std::string, int>> priority;    // PART -> load priority 0-100
         std::vector<std::string> skip;                        // parts of a PC game folder the player left out: the folder's name holds this
+        std::vector<std::string> leaveOut;                    // files of these names (lower case) are not installed
         std::vector<std::string> replace;                     // mods of other packs with this in their name are set aside when this install brings one
     };
     // what a whole PC game folder left out: "models/", 4000 files, the bytes, why
@@ -246,6 +247,10 @@ namespace gtasa::modinstall
     // folders or loose files make one mod named after the wrapper folder or `fallback`. Empty: no mod files.
     std::vector<LayoutMod> planLayout(const std::filesystem::path &staging, const std::string &fallback, bool onePack, const LayoutRules &rules,
                                       std::string &packNote);
+    // A zip inside the unpacked tree that holds only sounds in bank folders (Bank_076/sound_001.wav, GENRL/Bank_...) is
+    // unpacked into the mod it came with (tools/mods.py add_sound_zips); with no other mod file the sounds make a mod
+    // named `fallback`. Call it on what planLayout returned.
+    void addSoundZips(const std::filesystem::path &staging, const std::string &fallback, std::vector<LayoutMod> &outs, const Options &options);
     // Is this list of relative paths (a zip's entries, a folder's files) a whole PC game folder holding modloader/? (the game's own
     // folders or an .exe next to it, at the top or one or two wrapper folders down; the rule the installer uses, so a recipe's
     // "game_folder" recognition agrees with what the install then does)
