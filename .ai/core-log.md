@@ -392,3 +392,33 @@ None.
 - User Test: PASS
 
 ---
+
+## 10 COMMIT Unreleased 2026-12-19T10:23:50-07:00
+
+#### Coming From:
+
+Unreleased ae1b2d4
+
+#### Purpose:
+
+Reply to upstream issue #52 with the v0.1.3-preview1 test result that the maintainer asked for.
+
+#### Outcome:
+
+`gh issue comment 52 --repo batinium/gta-sa-ps2-recompiled` posted the v0.1.3-preview1 test result (https://github.com/batinium/gta-sa-ps2-recompiled/issues/52#issuecomment-7871419476): on the same Ubuntu 26.04.1 / i7-14700F / RTX 4070 SUPER PC with glibc 2.43, the sha256-verified x64 preview AppImage extracted and run because FUSE is not permitted, `--version` printed `0.1.3-preview1`, `--check-deps`, `doctor` and the bundled launcher `--self-test` passed, `AppRun prepare --game=<iso>` completed 1356 steps in 4m43s with `[build] ok` and `Ready to play` and no 609/1353 `size_t` failure, and two play sessions (about 7 and 20 minutes) ran at 1920x1080 on Vulkan with the first mission played through, a memory-card save, autosaves and clean exits; the comment names the untested ARM64 AppImage, Steam Deck, real old-glibc desktop and FUSE launch. `gh issue view 52` returned state OPEN with both comments (batinium's request and the aquasock reply). `.ai/core-reference.md` UPR-001 was revised in place for the posted comment; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry ten of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values, and `sh tools/hooks/pre-merge-gates.sh` passed all 12 gates.
+
+#### Next Steps:
+
+Await the maintainer's response on issue #52; merge upstream main 4de4253 into the fork's main and re-run the gates, and delete the now-unneeded fork branches fix/ps2_vu1_cstddef and fix/appimage-glibc-check once approved; the issue #58 palm and tree flicker investigation from entry 8 remains open.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
