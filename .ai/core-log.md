@@ -636,3 +636,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 13 COMMIT Unreleased 2026-12-19T13:44:21-07:00
+
+#### Coming From:
+
+Unreleased 64c5d58
+
+#### Purpose:
+
+Post the issue #58 investigation bisect to upstream, using the operator's own normal-camera and free-camera clips instead of the reporter's video.
+
+#### Outcome:
+
+The operator's two clips were analysed and the draft in `/home/vash/issue58-draft.md` rewritten to use them: `Standard_FOLIAGE-FLICKER.mp4` (1280x720, 60 fps, 7.000 s, 420 frames, the 0-45-0-52 OBS cut renamed) shows a palm on the left of the freeway ramp fully drawn at frame 326 (5.42 s), gone in one frame at 327, back as a translucent ghost at 328 and ramping to full opacity over about 33 frames (0.55 s; crown-box p10 luma 66 -> 146 -> 161 -> 60 at frame 361), with other palms fading in normally without a cut; `Free-Cam_CORRECT.mp4` (1280x720, 60 fps, 23.45 s, 1407 frames, pause map at 0-5 s and 20.5-23.5 s, freecam over East Beach/stadium in between) was scanned frame by frame and had no single-frame vegetation drops (dark-mass jumps only at the map/3D transitions at frames 266 and 1239). The draft's "are attached" wording was changed to "show it" because the operator uploads the clips separately; `gh issue comment 58 --repo batinium/gta-sa-ps2-recompiled --body-file /home/vash/issue58-draft.md` posted it as https://github.com/batinium/gta-sa-ps2-recompiled/issues/58#issuecomment-7874399868 (aquasock, 2026-12-19T20:44:14Z) and `gh issue view 58` returned state OPEN with that one comment. Before posting, `git fetch upstream` showed no new upstream commits and `gh issue view 58` no comments on the issue; upstream main is still 4de4253. `.ai/core-reference.md` UPR-001 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry thirteen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Await the maintainer's response on issue #58; the operator uploads the two clips as a separate comment on the issue; the model alpha byte (CBaseModelInfo +0x0C) and streaming state capture during a normal drive remains open from entry 12.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
