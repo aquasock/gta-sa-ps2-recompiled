@@ -606,3 +606,33 @@ Await the maintainer's response on issue #52 and the final 0.1.3 release; the is
 - User Test: PASS
 
 ---
+
+## 12 COMMIT Unreleased 2026-12-19T13:09:12-07:00
+
+#### Coming From:
+
+Unreleased 9643667
+
+#### Purpose:
+
+Continue the issue #58 investigation to find out why distant vegetation flickers in normal play while the same trees render and fade correctly in the free camera.
+
+#### Outcome:
+
+Analysis of the operator's windowed 1280x720 run with Hor+ on (`/tmp/visdbg-user2.log`, 75 s, build `08f3a21`, 63 vegetation entities, 49,384 `IsOnScreen` calls) found 312 answer flips (173 visible-to-invisible, 139 back), 70 isolated short pulses of 30 frames or less, and visible-to-invisible failures at side plane 1 (97), side plane 0 (61), side plane 3 (3) or near (1), never far; fitting the plane coefficients from the log gave half-angle tangent 0.9336 for the horizontal and vertical sides (tan 35 degrees x 4/3, the Hor+ widening) and every short pulse was at the left or right screen edge. With `SA_HORPLUS=0` the same flicker persisted (`/tmp/visdbg-horoff.log`, 147 s, 114 entities, 107,062 calls, 289 flips: side 1 89, side 0 74, side 3 15, near 1), so Hor+ is ruled out; with `graphics.foliage_distance=100` so that the foliage wrapper is inactive (`/tmp/visdbg-foliage100.log`, 328 entities, 230,774 calls, 764 flips: side 0 245, side 1 253, near 3) it also persisted, so the wrapper is ruled out; `SA_EE_VERIFY=1` on a hidden route drive reported `on screen: 43328 runs, 76 whole, 0 differed`, ruling out the native reimplementation. The issue video frames show the anomaly is a mid-view unload and reload: the right palm is full at frame 128, gone in one frame at 129, ghosts from alpha through frames 130-134 and is full at 135 (the left palm repeats at 139->140 gone, 141-145 ghost, 146 full), whereas the PS2 reference clip (BenedictPlays, 33:21-33:25, downloaded with yt-dlp) fades a palm in smoothly over about 12-15 frames with no cut. In the trainer free camera (`trainer freecam 1`, `camHook` after `CCam::Process`) the operator could not reproduce the flicker at all while flying fast around the city and the row of palms faded progressively; the captured pose is source 2996.053,-1983.423,25.593, front -0.938,0.347,0.010, up 0.010,-0.004,1.000, yaw 13.78 (unwrapped), active camera FOV 70.0, CDraw FOV 70.0, LODDistMultiplier 1.0, GenerationDistMultiplier 1.25, far clip 450.1, `CRenderer::ms_vecCameraPosition` 0x703B80 equal to the free camera source, side planes edge0 (0.7310,-0.6824), edge1 (-0.7310,-0.6824), edge2 (-0.4777,-0.5117), edge3 (-0.4777,0.5117), saved in `/tmp/freecam-pose.json`. In a hidden normal-drive run the active camera FOV (cam+0xB4) varied with speed between 50.28 and 70.14 degrees while `LODDistMultiplier` stayed 1.0; with `SA_MODEL_MEM=0` (PS2 13.23 MB budget) a hidden drive showed lru=142 removals, thrash=12 and up to 73 models fading at once, while the operator's +24 MB runs log `lru removed 0` (stream 21.2/37.2 MB) and still flicker. `.ai/core-reference.md` RUN-004 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry twelve of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Find why normal gameplay drops and reloads a vegetation model mid-view (restarting the alpha fade) while the free camera does not; capture the model alpha byte (CBaseModelInfo +0x0C) and streaming load state next to SA_VISDBG during a normal drive, compare the active camera FOV / LODDistMultiplier / CCam state in normal play (FOV varied 50.28-70.14 with speed, LODDistMultiplier 1.0) against the free camera (FOV fixed 70, LODDistMultiplier 1.0), and use the saved free camera pose in `/tmp/freecam-pose.json`; upstream issue #58 remains open.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
