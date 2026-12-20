@@ -820,3 +820,33 @@ The issue #58 cause and fix are established; post the result on upstream issue #
 - User Test: PASS
 
 ---
+
+## 19 COMMIT Unreleased 2026-12-19T19:14:36-07:00
+
+#### Coming From:
+
+Unreleased 1812d05
+
+#### Purpose:
+
+Open the issue #58 fade fix as a clean pull request to upstream with only the two changed source files, after a normal play test.
+
+#### Outcome:
+
+Created branch `fix/foliage-alpha-fade-pop` off `upstream/main` 4de4253 with just `src/game/sa_foliage.cpp` (+30/-1: `alphaDrawHook` on `kFnAlphaDraw` pinning `kLodDistMult` to 1.0 for wrapped vegetation, the header note and the hook install) and `src/game/sa_addr.h` (+5: `kFnAlphaDraw = 0x002922B0u` with its comment) without the `.ai/` files or the SA_FADETRACE and SA_VISDBG investigation code; `python3 tools/build.py` built build/sa (optimised ThinLTO + profile-guided, exit 0), `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates, commit `5b5250d` was pushed to `origin` (`aquasock`), and pull request #63 "Fix foliage alpha fade pop while driving (issue #58)" was opened against `batinium:main` with the operator-reviewed body from `/home/vash/pr-foliage-fade-58.md` (what changed, the build and gates output, the 12 pre-fix pops vs zero post-fix alpha drops, Linux x64 RTX 4070 SUPER, AI disclosure and the checklist). Before that the operator played a normal session with the fixed build (`tools/run.py 0 normalplay --control`, no trace or scripted drive) and drove around (all foliage looked correct) after the two OBS clip cuts `BEFORE_22-36.mp4` and `FIXED_17-29.mp4` were reviewed; `.ai/core-reference.md` UPR-001 was revised in place for pull request #63; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry nineteen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified, and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Wait for the maintainer's review on pull request #63 and answer any questions; the local game process from the normal play test (`normalplay`) may still be running in its window and the local build was rebuilt from the clean PR branch.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---
