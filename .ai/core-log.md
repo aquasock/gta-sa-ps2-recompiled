@@ -790,3 +790,33 @@ Confirm the pop frames in the operator clip visually (the trace predicts the mod
 - User Test: N/A
 
 ---
+
+## 18 COMMIT Unreleased 2026-12-19T18:44:32-07:00
+
+#### Coming From:
+
+Unreleased 8550b7d
+
+#### Purpose:
+
+Fix the issue #58 foliage fade pop by making the alpha-list fade draw use the same LOD multiplier as the foliage visibility wrapper, and verify it in the game.
+
+#### Outcome:
+
+`src/game/sa_foliage.cpp` now hooks the transparent-list fade draw `0x2922B0` (`kFnAlphaDraw`, `alphaDrawHook`): for vegetation models the foliage wrapper owns (`g_on`, id 615-906, `foliageModel`), it pins `kLodDistMult` (0x6FE620) to 1.0 for the call and restores it afterwards, the value `setupHook` already used when it measured the scaled camera distance. The fade formula `alpha = clamp((20 + min(dd*lod, far) - d)/band, 0, 1)` now matches the scaled node distance at every FOV instead of dropping its threshold below it while driving fast (lod 70/FOV falls to about 0.8 as FOV rises to 81). Verified on the NVMe ISO (`build/sa.ini` `iso=/run/media/vash/GIT/gta-appimage-test/sa-nvme.iso`): `python3 tools/build.py` rebuilt build/sa (optimised ThinLTO + profile-guided, exit 0), and two visible traced runs with `tools/foliage_flicker_repro.py --attach --port 47615 --hold 10` (`/tmp/fadetrace-fix.log` 6208 frames including the drive and later manual driving; `/tmp/fadetrace-fix2.log` 2216 frames, ending at 2344.40,-1494.50 at speed 110) still show the 20-22 scaled-to-raw node-distance flips (for example `00f6edc0` 150.19 to 96.90 at frame 1827, lod 0.863) but zero alpha drops above 0.3 across all vegetation entities (every flip at alpha 0.93-1.00 before and 1.00 after; the earlier pre-fix trace popped 0.00 to 1.00 in one frame), and the operator then reverted the patch (`git checkout -- src/game/sa_foliage.cpp`), rebuilt, ran the same scripted drive as `prefixobs` and recorded the bug reappearing (12 one-frame 0.29-1.00 pops in `/tmp/fadetrace-prefix-obs.log`), then confirmed the resolution in OBS. The fix was re-applied from `/tmp/sa_foliage_alphadraw_fix.patch` and rebuilt before this commit; `.ai/core-reference.md` RUN-004 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry eighteen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified, and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+The issue #58 cause and fix are established; post the result on upstream issue #58 (the fade draw and visibility wrapper now use the same multiplier for vegetation) and check the related case at foliage distance above 100 percent where the solid-path node distance is raw D while the fade draw still uses dd*lod.
+
+#### Files Modified:
+
+- src/game/sa_foliage.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---
