@@ -572,6 +572,14 @@ namespace gtasa::addr::worldrender // (one namespace for the block: `using names
         constexpr uint32_t kRwCamViewWindow = 0x68u, kRwCamFarPlane = 0x84u; // RwCamera fields ScanWorld reads (0x270A40, 0x270A48)
         using drawdist::kFnAddEntityToRenderList; // (entity, f12 distance): what ScanSectorList_Sub does with a visible entity
         using drawdist::kAlphaEntityList;
+        // the transparent-list fade (issue #58): 0x292170 inserts {entity, 0x2922B0, distance} into an alpha list (the list picked
+        // by the entity's flags at +0x1D/+0x1E; it is called from SetupEntityVisibility 0x271800 with the distance of its own
+        // sqrt over the moved camera position, and from AddEntityToRenderList 0x271174 / 0x2711A0 with the f12 distance the
+        // scan passes on). 0x2922B0 is the node's draw callback: it computes the fade alpha from that distance and the model's
+        // draw distance (CBaseModelInfo +0x18 x LODDistMultiplier at 0x292334..0x2923d0), then applies it to the atomics
+        // (0x290C30). Logged by SA_FADETRACE (I/Z/N lines).
+        constexpr uint32_t kFnAlphaInsert = 0x00292170u; // (entity, f12 distance) -> bool
+        constexpr uint32_t kFnAlphaDraw = 0x002922B0u;   // (entity, f12 distance): the fade alpha of one alpha-list entity
         using population::kFnIsOnScreen;
         using ::gtasa::addr::kFnRequestModel;
         constexpr uint32_t kFnPlantQueue = 0x0048C790u; // queues one location triangle's descriptor (0x54 bytes, plant count u16 at +0x26) for the VU1

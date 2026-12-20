@@ -759,3 +759,34 @@ Instrument the alpha-entity draw path (the GS colour/alpha and blend state sent 
 - User Test: N/A
 
 ---
+
+## 17 COMMIT Unreleased 2026-12-19T18:26:30-07:00
+
+#### Coming From:
+
+Unreleased 54007cc
+
+#### Purpose:
+
+Instrument the transparent-list fade path of the vegetation draw (alpha-list insert 0x292170, AddEntityToRenderList 0x271130, fade draw callback 0x2922B0) to find where the solid pop-in of palms seen during the scripted drive comes from.
+
+#### Outcome:
+
+Added `kFnAlphaInsert` (0x292170) and `kFnAlphaDraw` (0x2922B0) to `src/game/sa_addr.h` and three vegetation-scoped trace hooks to `src/game/sa_fadetrace.cpp` logging the insert (`AI`), the scan's opaque add (`AN`) and every fade draw call (`AZ`) with the distance in f12, call-site return address, entity bytes +0x1D/+0x1E and visible/LOD list deltas; `python3 tools/build.py` rebuilt build/sa (optimised ThinLTO + profile-guided, exit 0). A visible attached scripted drive (`tools/run.py 0 faderun2 --control`, `tools/foliage_flicker_repro.py --attach --port 47615 --hold 10`, `/tmp/fadetrace-fade2.log` 3,629 F frames) ended straight at 2344.40,-1431.80,23.60 at speed 122 and showed the fade formula of 0x2922B0 (`alpha = clamp((20 + min(dd*lod, far) - d) / band, 0, 1)` from the draw distance `dd` in model info +0x18, the camera LOD multiplier `lod` and the node distance `d`): each palm is inserted with the scaled distance `D/(lod*0.75)` from inside SetupEntityVisibility (call site 0x271d44) until that reaches the fade limit 150, then re-inserted with the true distance `D` from ScanSectorList_Sub (call site 0x27295c): palm `00f6ed18` (model 620) switched 150.19 to 112.35 at drive frame 2339, `00f6ece0` 150.19 to 110.7 at 2380, and 621 palms switched at 150.3 to 96.5-96.9 (for example `00f6edc0` frames 2602-2603, whose computed alpha jumps 0.00 to 1.00 in one frame because lod fell to 0.862 while the scaled-distance node still crossed at 150, above the `dd*lod=129` fade threshold; the same 0.46 to 1.00 jump hit `00f6f140` and `00f6c190` at frames 2455-2456), which explains why the fade is smooth at FOV 70 / lod 1 (the 150 switch equals the `dd*lod` fade limit) and pops to solid during acceleration when FOV rises to 81 and lod falls. A stationary-distance test on the same day (`/tmp/fadetrace-stat.log`) captured the control screenshots `/tmp/stattest/d032.png`..`d104.png` and confirmed the palms render solid at 112 units and earlier; the video-to-trace alignment of the pop frames in the operator clip `2026-12-19 15-46-22.mp4` (around 0:42 and 0:45 for the mapped frames) was not yet confirmed visually; `.ai/core-reference.md` RUN-004 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry seventeen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified, and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Confirm the pop frames in the operator clip visually (the trace predicts the model 621 pop around 0:45 and the model 620 pops around 0:42), then design the fix so the node distance stored by the foliage wrapper's scaled SetupEntityVisibility call and the `dd*lod` fade threshold agree when lod < 1 (for example rescale the fade input or keep the node on the true distance); the three fade-path trace hooks in `src/game/sa_fadetrace.cpp` are committed with this entry.
+
+#### Files Modified:
+
+- src/game/sa_addr.h
+- src/game/sa_fadetrace.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---

@@ -16,6 +16,11 @@
 //  WN <fr> ent=<hex> id=<id> mi=<hex> rw=<hex> geo=<hex> eb=<hex...> mb=<hex...> rb=<hex...>   first sight: entity 0x60, model-info 0x40, RwObject 0x40
 //  W <fr> ent=<hex> id=<id> tag=<e|m|r|g> off=<hex> <old>-><new>   changed byte (scan code e+0x2c/0x2d skipped; up to 12 per tag)
 //  WL <fr> n=<n> h=<hash> [node words x5...]   the alpha entity list (kAlphaEntityList) when its contents changed
+// Transparent-list fade (issue #58, vegetation models 615..906, distance < 450):
+//  AI <fr> t=<ms> ent=<hex> id=<id> d=<f12> ret=<node> ra=<hex> f1d=<b> f1e=<b> | <state>   one 0x292170 insert at distance d
+//  AN <fr> t=<ms> ent=<hex> id=<id> d=<f12> ra=<hex> dv=<n> dl=<n> f1d=<b> f1e=<b> | <state>  one AddEntityToRenderList 0x271130 call
+//     (dv/dl: change of the visible / LOD list counts: 1 = it was added to that opaque list)
+//  AZ <fr> t=<ms> ent=<hex> id=<id> d=<f12> f1d=<b> f1e=<b> | <state>   one 0x2922B0 alpha draw call (d = its fade distance)
 #include "game/sa_fadetrace.h"
 #include "game/sa_addr.h"
 #include "game/sa_guest.h"
@@ -63,6 +68,9 @@ namespace gtasa::fadetrace
         using ::gtasa::addr::kGp;
         using ::gtasa::addr::worldrender::world::kTimeCycleFarClip;
         using ::gtasa::addr::worldrender::drawdist::kAlphaEntityList;
+        using ::gtasa::addr::worldrender::foliage::kFnAlphaInsert;
+        using ::gtasa::addr::worldrender::foliage::kFnAlphaDraw;
+        using ::gtasa::addr::worldrender::foliage::kFnAddEntityToRenderList;
         using ::gtasa::addr::worldrender::physguard::kWorldSectors;
         using ::gtasa::wideids::kModelInfoPtrs;
         using ::gtasa::wideids::kStreamingInfo;
@@ -80,6 +88,7 @@ namespace gtasa::fadetrace
         }
         PS2Runtime::RecompiledFunction g_origCam = nullptr, g_origReq = nullptr, g_origRem = nullptr, g_origLoadScene = nullptr,
             g_origRemBld = nullptr, g_origMakeSpace = nullptr, g_origRemLru = nullptr, g_origDelBehind = nullptr;
+        PS2Runtime::RecompiledFunction g_origAlphaIns = nullptr, g_origAlphaDraw = nullptr, g_origAddEnt = nullptr;
 
         uint8_t g_prevPresent[kCount], g_prevAlpha[kCount], g_prevState[kCount];
         uint16_t g_prevRefs[kCount];
@@ -498,6 +507,66 @@ namespace gtasa::fadetrace
                     ++it;
         }
 
+        // transparent-list fade (issue #58): the insert 0x292170, the scan's AddEntityToRenderList 0x271130 and the alpha draw
+        // 0x2922B0, for vegetation only (the fade formula lives in 0x2922B0 and uses the distance each call carries in f12)
+        int16_t vegIdOf(uint32_t ent)
+        {
+            if (!ent || !rdok(ent, 0x24))
+                return int16_t(-1);
+            const int16_t id = static_cast<int16_t>(rd16m(ent + 0x22u));
+            return (id >= kFirst && id <= kLast) ? id : int16_t(-1);
+        }
+
+        PS2_GUEST_CC void fadeAlphaInsertHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t ent = GPR_U32(ctx, 4) & 0x1FFFFFFFu;
+            const uint32_t ra = GPR_U32(ctx, 31);
+            const float d = ctx->f[12];
+            const int16_t id = (g_file && d < 450.0f) ? vegIdOf(ent) : int16_t(-1);
+            const uint32_t f1d = rd8m(ent + 0x1Du), f1e = rd8m(ent + 0x1Eu);
+            const uint64_t fr = g_frame.load(), t = msNow();
+            g_origAlphaIns(rdram, ctx, runtime);
+            if (id >= 0)
+            {
+                const uint32_t ret = GPR_U32(ctx, 2);
+                logFadeEvent("AI %llu t=%llu ent=%08x id=%d d=%.2f ret=%08x ra=%08x f1d=%02x f1e=%02x",
+                             static_cast<unsigned long long>(fr), static_cast<unsigned long long>(t), ent, static_cast<int>(id), d,
+                             ret, ra, f1d, f1e);
+            }
+        }
+
+        PS2_GUEST_CC void fadeAddEntHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t ent = GPR_U32(ctx, 4) & 0x1FFFFFFFu;
+            const uint32_t ra = GPR_U32(ctx, 31);
+            const float d = ctx->f[12];
+            const int16_t id = (g_file && d < 450.0f) ? vegIdOf(ent) : int16_t(-1);
+            const uint32_t f1d = rd8m(ent + 0x1Du), f1e = rd8m(ent + 0x1Eu);
+            const uint32_t v0 = rd32m(kNumVisible), l0 = rd32m(kNumVisibleLods);
+            const uint64_t fr = g_frame.load(), t = msNow();
+            g_origAddEnt(rdram, ctx, runtime);
+            if (id >= 0)
+            {
+                const int32_t dv = static_cast<int32_t>(rd32m(kNumVisible) - v0), dl = static_cast<int32_t>(rd32m(kNumVisibleLods) - l0);
+                logFadeEvent("AN %llu t=%llu ent=%08x id=%d d=%.2f ra=%08x dv=%d dl=%d f1d=%02x f1e=%02x",
+                             static_cast<unsigned long long>(fr), static_cast<unsigned long long>(t), ent, static_cast<int>(id), d,
+                             ra, dv, dl, f1d, f1e);
+            }
+        }
+
+        PS2_GUEST_CC void fadeAlphaDrawHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t ent = GPR_U32(ctx, 4) & 0x1FFFFFFFu;
+            const float d = ctx->f[12];
+            const int16_t id = (g_file && d < 450.0f) ? vegIdOf(ent) : int16_t(-1);
+            const uint32_t f1d = rd8m(ent + 0x1Du), f1e = rd8m(ent + 0x1Eu);
+            const uint64_t fr = g_frame.load(), t = msNow();
+            if (id >= 0)
+                logFadeEvent("AZ %llu t=%llu ent=%08x id=%d d=%.2f f1d=%02x f1e=%02x", static_cast<unsigned long long>(fr),
+                             static_cast<unsigned long long>(t), ent, static_cast<int>(id), d, f1d, f1e);
+            g_origAlphaDraw(rdram, ctx, runtime);
+        }
+
         PS2_GUEST_CC void fadeCameraProcessHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             g_origCam(rdram, ctx, runtime);
@@ -621,6 +690,9 @@ namespace gtasa::fadetrace
         ok &= sa_hook::replace(runtime, kFnMakeSpaceFor, &fadeMakeSpaceHook, g_origMakeSpace, "fadetrace", nullptr);
         ok &= sa_hook::replace(runtime, kFnRemoveLeastUsed, &fadeRemoveLruHook, g_origRemLru, "fadetrace", nullptr);
         ok &= sa_hook::replace(runtime, kFnDeleteBehindCamera, &deleteBehindHook, g_origDelBehind, "fadetrace", nullptr);
+        ok &= sa_hook::replace(runtime, kFnAlphaInsert, &fadeAlphaInsertHook, g_origAlphaIns, "fadetrace", nullptr);
+        ok &= sa_hook::replace(runtime, kFnAlphaDraw, &fadeAlphaDrawHook, g_origAlphaDraw, "fadetrace", nullptr);
+        ok &= sa_hook::replace(runtime, kFnAddEntityToRenderList, &fadeAddEntHook, g_origAddEnt, "fadetrace", nullptr);
         if (!ok)
             std::fprintf(stderr, "[fadetrace] some hooks failed\n");
         ps2control::addCommand("fadetrace", [](const std::string &, ps2control::Reply reply) {
