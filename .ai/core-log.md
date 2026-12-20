@@ -850,3 +850,33 @@ None.
 - User Test: PASS
 
 ---
+
+## 20 COMMIT Unreleased 2026-12-19T19:16:16-07:00
+
+#### Coming From:
+
+Unreleased 625ea61
+
+#### Purpose:
+
+Close out the session for an agent handoff: stop the game, record the final state, and push the log to the fork.
+
+#### Outcome:
+
+Closed the normal-play test session (PID 662014) with `python3 tools/gamectl.py quit`; the `normalplay` run exited cleanly (exit 0, 1431 log lines, about 27 minutes) and no `build/sa` process remains. State left on disk: fork `aquasock/gta-sa-ps2-recompiled` `main` at `625ea61` (synced with `origin`, working tree clean), upstream `batinium/gta-sa-ps2-recompiled` at `4de4253`; local branch `fix/foliage-alpha-fade-pop` at `5b5250d` pushed to `origin`, carrying the two-file issue #58 fade fix (`src/game/sa_foliage.cpp`, `src/game/sa_addr.h`) on top of `upstream/main`; pull request #63 "Fix foliage alpha fade pop while driving (issue #58)" is open against `batinium:main`, MERGEABLE, with no review or comments yet; `build/sa.ini` (gitignored) points at the NVMe ISO `/run/media/vash/GIT/gta-appimage-test/sa-nvme.iso`, and `build/sa` on disk was last built from the clean PR-branch branch code (branch checked out again would be needed to run it; `main` is checked out now with `1812d05`'s fix in its history); `/home/vash/pr-foliage-fade-58.md` holds the posted PR body, `/tmp/sa_foliage_alphadraw_fix.patch` the saved patch, and the OBS clip cuts `/home/vash/BEFORE_22-36.mp4` and `/home/vash/FIXED_17-29.mp4` exist for review. Open follow-ups: answer the maintainer on pull request #63, post the resolved summary on upstream issue #58 once the PR is looked at, and the related foliage-setting-above-100 percent raw-versus-scaled alpha threshold case noted in RUN-004. The core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry twenty of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+On the next session, check pull request #63 for review comments or a merge from `batinium`; if merged, update UPR-001; optionally post the confirmed fix result back on upstream issue #58; then revisit the related case at foliage distance settings above 100 percent where the solid-path node distance is raw D while the fade draw uses dd*lod.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: PASS
+
+---
