@@ -12,6 +12,10 @@
 //  S <fr> size=<n> ra=<hex> | <state>
 //  R <fr> flags=<n> ra=<hex> ret=<n> | <state>
 //  D <fr> size=<n> ra=<hex> | <state>
+// Watch (vegetation entities in the world sectors within 160 units of the camera, per frame):
+//  WN <fr> ent=<hex> id=<id> mi=<hex> rw=<hex> geo=<hex> eb=<hex...> mb=<hex...> rb=<hex...>   first sight: entity 0x60, model-info 0x40, RwObject 0x40
+//  W <fr> ent=<hex> id=<id> tag=<e|m|r|g> off=<hex> <old>-><new>   changed byte (scan code e+0x2c/0x2d skipped; up to 12 per tag)
+//  WL <fr> n=<n> h=<hash> [node words x5...]   the alpha entity list (kAlphaEntityList) when its contents changed
 #include "game/sa_fadetrace.h"
 #include "game/sa_addr.h"
 #include "game/sa_guest.h"
@@ -31,6 +35,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <unordered_map>
+#include <vector>
 
 namespace gtasa::fadetrace
 {
@@ -56,6 +62,8 @@ namespace gtasa::fadetrace
         using ::gtasa::addr::kFarClipPlane;
         using ::gtasa::addr::kGp;
         using ::gtasa::addr::worldrender::world::kTimeCycleFarClip;
+        using ::gtasa::addr::worldrender::drawdist::kAlphaEntityList;
+        using ::gtasa::addr::worldrender::physguard::kWorldSectors;
         using ::gtasa::wideids::kModelInfoPtrs;
         using ::gtasa::wideids::kStreamingInfo;
 
@@ -297,6 +305,199 @@ namespace gtasa::fadetrace
             }
         }
 
+        // [sa] issue #58: per-frame byte diff of vegetation entities near the camera. The two palms at the
+        // 39-41 s mark fade in as translucent silhouettes while their model alpha (+0x0C) and streaming state
+        // stay at 255/loaded and GetIsOnScreen stays 1: look for the field that really changes.
+        struct WatchEnt
+        {
+            int16_t id = 0;
+            uint32_t rw = 0, mat = 0, geo = 0;
+            uint8_t eb[0x60]{};
+            uint8_t mb[0x40]{};
+            uint8_t rb[0x40]{};
+            bool hasMi = false, hasRw = false;
+            uint64_t lastSeen = 0;
+        };
+        std::unordered_map<uint32_t, WatchEnt> g_watch;
+        uint64_t g_watchPrevList = 0;
+        uint32_t g_watchListCount = 0;
+        bool g_watchHaveList = false;
+
+        void watchSnap(uint8_t *dst, uint32_t base, uint32_t n)
+        {
+            for (uint32_t i = 0; i < n; ++i)
+                dst[i] = static_cast<uint8_t>(rd8m(base + i));
+        }
+        void watchLogBytes(uint64_t fr, uint32_t ent, int16_t id, char tag, int base, const uint8_t *a, const uint8_t *b, int n)
+        {
+            int changes = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                if (a[i] == b[i])
+                    continue;
+                if (tag == 'e' && (i == 0x2C || i == 0x2D)) // the scan code, rewritten every frame
+                    continue;
+                if (changes < 12)
+                    std::fprintf(g_file, "W %llu ent=%08x id=%d tag=%c off=%02x %02x->%02x\n", static_cast<unsigned long long>(fr), ent, id, tag,
+                                 base + i, a[i], b[i]);
+                ++changes;
+            }
+            if (changes > 12)
+                std::fprintf(g_file, "W %llu ent=%08x id=%d tag=%c %d changed bytes (first 12 shown)\n", static_cast<unsigned long long>(fr), ent, id, tag,
+                             changes);
+        }
+        void watchAlphaList(uint64_t fr)
+        {
+            std::vector<uint32_t> nodes;
+            uint32_t l = rd32m(kAlphaEntityList + 0x10u) & 0x1FFFFFFFu;
+            uint64_t h = 1469598103934665603ull;
+            while (l && l != kAlphaEntityList + 0x14u && nodes.size() < 500 && rdok(l, 0x14))
+            {
+                nodes.push_back(l);
+                for (uint32_t o = 0; o < 0x14; o += 4)
+                    h = (h ^ rd32m(l + o)) * 1099511628211ull;
+                l = rd32m(l + 0x10u) & 0x1FFFFFFFu;
+            }
+            if (g_watchHaveList && h == g_watchPrevList && nodes.size() == g_watchListCount)
+                return;
+            g_watchHaveList = true;
+            g_watchPrevList = h;
+            g_watchListCount = static_cast<uint32_t>(nodes.size());
+            std::fprintf(g_file, "WL %llu n=%u h=%016llx", static_cast<unsigned long long>(fr), static_cast<unsigned>(nodes.size()),
+                         static_cast<unsigned long long>(h));
+            int shown = 0;
+            for (uint32_t node : nodes)
+            {
+                uint32_t w[5];
+                for (int i = 0; i < 5; ++i)
+                    w[i] = rd32m(node + 4u * static_cast<uint32_t>(i));
+                bool mine = false;
+                for (uint32_t v : w)
+                    if (g_watch.find(v & 0x1FFFFFFFu) != g_watch.end())
+                        mine = true;
+                if (!mine && shown >= 3)
+                    continue;
+                if (shown < 12)
+                    std::fprintf(g_file, " [%08x %08x %08x %08x %08x]", w[0], w[1], w[2], w[3], w[4]);
+                ++shown;
+            }
+            std::fprintf(g_file, "\n");
+        }
+        void watchNearVeg(uint64_t fr, const St &s)
+        {
+            std::vector<uint32_t> nearEnts;
+            const int x0 = std::max(0, static_cast<int>(std::floor((s.cx - 160.0f) / 50.0f + 60.0f)));
+            const int x1 = std::min(119, static_cast<int>(std::floor((s.cx + 160.0f) / 50.0f + 60.0f)));
+            const int y0 = std::max(0, static_cast<int>(std::floor((s.cy - 160.0f) / 50.0f + 60.0f)));
+            const int y1 = std::min(119, static_cast<int>(std::floor((s.cy + 160.0f) / 50.0f + 60.0f)));
+            for (int sy = y0; sy <= y1; ++sy)
+                for (int sx = x0; sx <= x1; ++sx)
+                {
+                    const uint32_t sec = kWorldSectors + static_cast<uint32_t>(sy * 120 + sx) * 8u;
+                    for (uint32_t list = 0; list < 2; ++list)
+                    {
+                        uint32_t node = rd32m(sec + 4u * list) & 0x1FFFFFFFu;
+                        for (int guard = 0; node && guard < 4096; ++guard)
+                        {
+                            const uint32_t ent = rd32m(node) & 0x1FFFFFFFu;
+                            node = rd32m(node + 4u) & 0x1FFFFFFFu;
+                            if (!ent || !rdok(ent, 0x60))
+                                continue;
+                            const int16_t id = static_cast<int16_t>(rd16m(ent + 0x22u));
+                            if (id < kFirst || id > kLast)
+                                continue;
+                            const uint32_t mat = rd32m(ent + 0x14u) & 0x1FFFFFFFu;
+                            const float ex = mat && rdok(mat, 0x40) ? rdfm(mat + 0x30u) : rdfm(ent + 4u);
+                            const float ey = mat && rdok(mat, 0x40) ? rdfm(mat + 0x34u) : rdfm(ent + 8u);
+                            const float ez = mat && rdok(mat, 0x40) ? rdfm(mat + 0x38u) : rdfm(ent + 12u);
+                            const float dx = ex - s.cx, dy = ey - s.cy, dz = ez - s.cz;
+                            if (dx * dx + dy * dy + dz * dz > 160.0f * 160.0f)
+                                continue;
+                            nearEnts.push_back(ent);
+                        }
+                    }
+                }
+            // deduplicate (an entity is in one list only, but be safe)
+            std::sort(nearEnts.begin(), nearEnts.end());
+            nearEnts.erase(std::unique(nearEnts.begin(), nearEnts.end()), nearEnts.end());
+            for (uint32_t ent : nearEnts)
+            {
+                const int16_t id = static_cast<int16_t>(rd16m(ent + 0x22u));
+                const uint32_t mi = rd32m(kModelInfoPtrs + 4u * static_cast<uint32_t>(id)) & 0x1FFFFFFFu;
+                const uint32_t rw = rd32m(ent + 0x18u) & 0x1FFFFFFFu;
+                auto it = g_watch.find(ent);
+                if (it == g_watch.end())
+                {
+                    WatchEnt w;
+                    w.id = id;
+                    w.mat = rd32m(ent + 0x14u) & 0x1FFFFFFFu;
+                    w.rw = rw && rdok(rw, 0x40) ? rw : 0u;
+                    w.geo = w.rw ? rd32m(w.rw + 0x18u) & 0x1FFFFFFFu : 0u;
+                    watchSnap(w.eb, ent, 0x60);
+                    if (mi && rdok(mi, 0x40))
+                    {
+                        w.hasMi = true;
+                        watchSnap(w.mb, mi, 0x40);
+                    }
+                    if (w.rw)
+                    {
+                        w.hasRw = true;
+                        watchSnap(w.rb, w.rw, 0x40);
+                    }
+                    w.lastSeen = fr;
+                    std::fprintf(g_file, "WN %llu ent=%08x id=%d mi=%08x rw=%08x geo=%08x eb=", static_cast<unsigned long long>(fr), ent, id, mi, w.rw, w.geo);
+                    for (int i = 0; i < 0x60; ++i)
+                        std::fprintf(g_file, "%02x", w.eb[i]);
+                    std::fprintf(g_file, " mb=");
+                    for (int i = 0; i < 0x40; ++i)
+                        std::fprintf(g_file, "%02x", w.hasMi ? w.mb[i] : 0);
+                    std::fprintf(g_file, " rb=");
+                    for (int i = 0; i < 0x40; ++i)
+                        std::fprintf(g_file, "%02x", w.hasRw ? w.rb[i] : 0);
+                    std::fprintf(g_file, "\n");
+                    g_watch.emplace(ent, w);
+                    continue;
+                }
+                WatchEnt &w = it->second;
+                w.lastSeen = fr;
+                uint8_t now[0x60];
+                watchSnap(now, ent, 0x60);
+                watchLogBytes(fr, ent, id, 'e', 0, w.eb, now, 0x60);
+                std::memcpy(w.eb, now, 0x60);
+                if (mi && rdok(mi, 0x40))
+                {
+                    uint8_t mb[0x40];
+                    watchSnap(mb, mi, 0x40);
+                    if (w.hasMi)
+                        watchLogBytes(fr, ent, id, 'm', 0, w.mb, mb, 0x40);
+                    std::memcpy(w.mb, mb, 0x40);
+                    w.hasMi = true;
+                }
+                const uint32_t rwNow = rd32m(ent + 0x18u) & 0x1FFFFFFFu;
+                if (rwNow && rdok(rwNow, 0x40))
+                {
+                    uint8_t rb[0x40];
+                    watchSnap(rb, rwNow, 0x40);
+                    if (w.hasRw && rwNow == w.rw)
+                        watchLogBytes(fr, ent, id, 'r', 0, w.rb, rb, 0x40);
+                    std::memcpy(w.rb, rb, 0x40);
+                    w.rw = rwNow;
+                    w.hasRw = true;
+                }
+                const uint32_t geoNow = w.rw ? rd32m(w.rw + 0x18u) & 0x1FFFFFFFu : 0u;
+                if (geoNow != w.geo)
+                {
+                    std::fprintf(g_file, "W %llu ent=%08x id=%d tag=g geo %08x->%08x\n", static_cast<unsigned long long>(fr), ent, id, w.geo, geoNow);
+                    w.geo = geoNow;
+                }
+            }
+            for (auto it = g_watch.begin(); it != g_watch.end();)
+                if (fr - it->second.lastSeen > 30)
+                    it = g_watch.erase(it);
+                else
+                    ++it;
+        }
+
         PS2_GUEST_CC void fadeCameraProcessHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             g_origCam(rdram, ctx, runtime);
@@ -315,6 +516,8 @@ namespace gtasa::fadetrace
                              s.farClip, s.tcycFar, s.memUsed, s.memAvail, s.vis, s.visLods, s.active, s.mode, s.f88, s.f90);
             }
             scanVeg(fr, s);
+            watchNearVeg(fr, s);
+            watchAlphaList(fr);
             if ((fr & 15u) == 0u)
                 std::fflush(g_file);
         }

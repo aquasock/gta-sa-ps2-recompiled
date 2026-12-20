@@ -729,3 +729,33 @@ Capture flicker events with the corrected script (attach to the running game or 
 - User Test: PASS
 
 ---
+
+## 16 COMMIT Unreleased 2026-12-19T17:18:30-07:00
+
+#### Coming From:
+
+Unreleased 756da1d
+
+#### Purpose:
+
+Extend the issue #58 fade trace with a per-frame byte watch of nearby vegetation entities, their model info and RwObjects and the alpha entity list, to find where the translucent palm fade seen in the operator's OBS clip is stored.
+
+#### Outcome:
+
+Added a watch pass to `src/game/sa_fadetrace.cpp` that every frame walks the world sectors within 160 units of the camera, snapshots each vegetation entity's struct (0x60 bytes), its CBaseModelInfo (0x40 bytes) and its RwObject (0x40 bytes) and logs changed bytes (`WN`/`W` lines, skipping the per-frame scan code), and snapshots the game's alpha entity list at 0x7B76E0 (`WL` lines); `python3 tools/build.py` rebuilt build/sa as optimised ThinLTO plus profile-guided (exit 0). A visible attached run (`tools/run.py 0 watchrun --control`, `/tmp/fadetrace-watch.log` 14.5 MB 11,209 frames, `/tmp/visdbg-watch.log` 23.6 MB) with `tools/foliage_flicker_repro.py --attach --port 47615 --hold 10` finished straight at 2344.70,-1431.70,23.60 at speed 123, and the new watch showed that for the two palms left of the signal pole (`00f6ed18` model 620 at 2292,-1631 and `00f6fd80` model 621 at 2322,-1672) nothing in the alpha-fade sense changed during the 0:39-0:41 window of the operator's clip `2026-12-19 15-46-22.mp4` (video time = game process time - 3.9 s, aligned by the Teleported toast): `CBaseModelInfo +0x0C` stayed 0xFF, no RequestModel/RemoveModel or streaming state change for 620/621, GetIsOnScreen stayed 1 with large margins and SA_VISDBG logged zero short pulses; the only diffs were the per-frame world matrix rewrite (RwObject +0x2c..0x38), the refcount at model-info +0x08, the scan code and offscreen byte (entity +0x2c, +0x1e) and flag byte +0x1d toggles, while both palms were listed in the alpha entity list all along (nodes hold entity, 0x2922B0, distance and links, no alpha scalar). Frame analysis of the clip shows the two palms appearing as pale translucent silhouettes from about 0:39.0-39.4 and darkening to solid by about 0:40.5-41.5 while the car closes from about 79 to 45 units; the palm model draw distance is 150.0, the timecycle fog start (0x706808) is 55.25 and the far clip 450, and during acceleration the camera FOV rises 70 to 81 so LODDistMultiplier (70/FOV) falls and the foliage wrapper's scale M = LODDistMult x 0.75 falls from about 0.75 to 0.65, shrinking the effective draw distance from about 112 to 97. The model alpha, streaming-reload, cull-pulse and entity-struct hypotheses are therefore ruled out for this instance and the translucency must be applied on the engine's transparent/alpha-entity draw path (GS material colour / blend state) rather than in guest entity data; `.ai/core-reference.md` RUN-004 was revised in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry sixteen of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified, and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Instrument the alpha-entity draw path (the GS colour/alpha and blend state sent for alpha-list vegetation, or the RenderOrder pass that draws kAlphaEntityList) to find where the translucent ramp comes from, and run a stationary-distance test at about 45, 55, 65 and 75 units from the palms (no FOV change) to separate fog/draw-distance blending from speed/FOV/scale effects; the watch instrumentation in `src/game/sa_fadetrace.cpp` is committed with this entry.
+
+#### Files Modified:
+
+- src/game/sa_fadetrace.cpp
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: N/A
+
+---
