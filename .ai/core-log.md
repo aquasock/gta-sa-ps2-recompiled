@@ -940,3 +940,33 @@ None.
 - User Test: NOT RUN
 
 ---
+
+## 23 COMMIT Unreleased 2026-12-23T20:36:09-07:00
+
+#### Coming From:
+
+Unreleased 1bccb52
+
+#### Purpose:
+
+Boot the merged upstream 0.1.3 build for the user to check that the trees fade in properly, and record the user's test result.
+
+#### Outcome:
+
+`python3 tools/run.py 0 testrun --control` launched `build/sa` (324,011,184 bytes, ThinLTO + profile-guided, built 2026-12-23 from the merged `c5feb1e` tree; `build/build_info.json` and the run-log header name commit `2939723-dirty` because the tree was configured on the merged worktree before commit `7edd84e` was created) visibly on the desktop against `iso=/run/media/vash/GIT/gta-appimage-test/sa-nvme.iso`; the game booted on the RTX 4070 SUPER at 1920x1080 (window 1895x1056, picture aspect 1.795 at 0.870 s, `LOD distance 100%, view distance 100%`) and loaded the memory-card save `1  Ryder.b`. The user played a 399 s session and drove around, then exited through `[trainer] Quit the game` (`[exit] settings menu (quit)`, `[trainer] Quit the game: done`, `[run] exiting loop`), with 22,698 frames logged by `[sa-heap] trace f22698` at 393.805 s, `last run: ended normally` on the next log header, no crash report written and `thrash 0, lru removed 0` at the end; the run log is `build/run/testrun.log` (1005 lines) and the game log is `build/logs/game-20261223-202702.log`. The user reported "works good. the trees fade in properly.", accepting the upstream `renderEntityHook` fade fix in the merged build. `.ai/core-reference.md` RUN-004 verification was revised in place for the test; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry twenty-three of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 15 gates.
+
+#### Next Steps:
+
+Await the 0.1.3 release on upstream and watch for maintainer feedback; no engineering work remains for the issue #58 foliage fade on the merged build.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: PASS
+
+---
