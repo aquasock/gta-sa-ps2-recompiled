@@ -2,6 +2,7 @@
 #include "game/sa_lua.h"
 #include "game/sa_lua_builtin.h"
 #include "game/sa_lua_modes.h" // [sa] 0.8: the multiplayer modes of modes/
+#include "core/mods/mod_install.h" // scriptsRevoked
 #include "util/str.h" // sa_util string helpers (trimChars, splitVerb)
 #include "util/strfmt.h" // sa_str::fmt
 #include "game/sa_modkeymap.h" // [sa] the player's changes to a mod's keys
@@ -19,7 +20,7 @@
 #include "game/sa_net_watch.h" // [sa] 0.7: multiplayer.ghost, multiplayer.watch
 #include "util/bytes.h"
 #include "util/crc32.h"
-#include "game/sa_glyphs.h" // 0.7: pad.label
+#include "core/input/prompt_device.h" // 0.7: pad.label
 #include "game/sa_lua_hud.h" // [sa] 0.3: what scripts draw (hud.text / hud.rect / ui.menu / free text)
 
 #include "game/sa_padchord.h" // 0.7: pad.chord
@@ -35,6 +36,7 @@
 #include "game/sa_achievements.h" // [sa] a script that changes the game locks the achievements session
 #include "game/sa_script.h"
 #include "game/sa_trainer.h"
+#include "platform/memory.h"
 #include "platform/platform.h"
 #include "runtime/ps2_disc_image.h"
 #include "runtime/ps2_control.h"
@@ -80,9 +82,8 @@ namespace gtasa::lua
 
         // limits (SA_LUA_WATCHDOG_MS, SA_LUA_MEM_MB)
         uint32_t g_watchdogMs = 250;      // one resume of a script thread, without yielding
-        size_t g_memLimit = 64u << 20;    // per mod
+        size_t g_memLimit = 64u << 20;    // per mod; init: a quarter of the computer's memory, a sixteenth of a phone's
         constexpr int kStepsPerFrame = 512; // resumes per mod per frame (natives that finish in the same frame resume at once)
-        constexpr size_t kMaxFileBytes = 1u << 20;
         constexpr int kReloadCheckFrames = 30;
 
         using sa_str::fmt; // printf into a std::string (util/strfmt.h); fmt<512>: this file's old buffer, longer text is cut as before
@@ -274,7 +275,7 @@ namespace gtasa::lua
         {
             std::error_code ec;
             const auto size = fs::file_size(p, ec);
-            if (ec || size > kMaxFileBytes)
+            if (ec)
                 return false;
             std::ifstream in(p, std::ios::binary);
             if (!in)
@@ -382,7 +383,7 @@ namespace gtasa::lua
                 op = static_cast<uint16_t>(v);
                 cmd = script::find(op);
                 if (!cmd && !m->anyNative)
-                    return luaL_error(L, "%s", fmt<512>("game.native: command %04X is not in the table; the mod needs permissions=native_any in mod.ini",
+                    return luaL_error(L, "%s", fmt<512>("game.native: command %04X is not in the table, and script access is off for this mod (revoked)",
                                                    static_cast<int>(op & 0x7FFF)).c_str());
             }
             // the input operand kinds the table expects, to turn integral floats into ints and the other way round
@@ -602,15 +603,20 @@ namespace gtasa::lua
             return 0;
         }
 
-        // game._padDown(name): a pad button of the first pad, "up" "down" "left" "right" "cross" "circle" "square" "triangle" "l1" "r1" "start" "select"
+        // game._padDown(name): a pad button of the first pad, "up" "down" "left" "right" "cross" "circle" "square" "triangle" "l1" "r1" "l2" "r2"
+        // "l3" "r3" "start" "select". The triggers are axes (touch controls: 0 or 1); held is where the game's own pad report puts it (sa_controls.cpp)
         int l_padDown(lua_State *L)
         {
             static const std::unordered_map<std::string, platform::GamepadButton> byName = {
                 {"up", platform::GAMEPAD_DPAD_UP},       {"down", platform::GAMEPAD_DPAD_DOWN},       {"left", platform::GAMEPAD_DPAD_LEFT},
                 {"right", platform::GAMEPAD_DPAD_RIGHT}, {"cross", platform::GAMEPAD_SOUTH},          {"circle", platform::GAMEPAD_EAST},
                 {"square", platform::GAMEPAD_WEST},      {"triangle", platform::GAMEPAD_NORTH},       {"l1", platform::GAMEPAD_LEFT_SHOULDER},
-                {"r1", platform::GAMEPAD_RIGHT_SHOULDER}, {"start", platform::GAMEPAD_START},         {"select", platform::GAMEPAD_BACK}};
-            const auto it = byName.find(lower(luaL_checkstring(L, 1)));
+                {"r1", platform::GAMEPAD_RIGHT_SHOULDER}, {"start", platform::GAMEPAD_START},         {"select", platform::GAMEPAD_BACK},
+                {"l3", platform::GAMEPAD_LEFT_STICK},    {"r3", platform::GAMEPAD_RIGHT_STICK}};
+            const std::string name = lower(luaL_checkstring(L, 1));
+            if (name == "l2" || name == "r2")
+                return lua_pushboolean(L, keysForGame(0) && platform::gamepadAxis(name == "l2" ? platform::AXIS_LEFT_TRIGGER : platform::AXIS_RIGHT_TRIGGER) > 0.3f), 1;
+            const auto it = byName.find(name);
             if (it == byName.end())
                 return luaL_error(L, "pad.down: unknown button '%s'", lua_tostring(L, 1));
             lua_pushboolean(L, keysForGame(0) && platform::gamepadButton(it->second));
@@ -624,8 +630,8 @@ namespace gtasa::lua
         // pad.device(): "touch" while the on-screen controls are there, else what was used last: "pad" or "keyboard"
         int l_padDevice(lua_State *L)
         {
-            const glyphs::Device d = glyphs::active();
-            return lua_pushstring(L, touch::active() || d == glyphs::Device::Touch ? "touch" : d == glyphs::Device::Keyboard ? "keyboard" : "pad"), 1;
+            const core::prompts::Device d = core::prompts::active();
+            return lua_pushstring(L, touch::active() || d == core::prompts::Device::Touch ? "touch" : d == core::prompts::Device::Keyboard ? "keyboard" : "pad"), 1;
         }
         // pad.chord("up"): that D-pad button while the first button of the menu chord (Select) is held; the game does not get either
         int l_padChord(lua_State *L)
@@ -639,17 +645,17 @@ namespace gtasa::lua
         // pad.label("l1"): what that button is called on the controller in use ("L1", "LB", "D-pad up"); "chord": the one to hold for pad.chord
         int l_padLabel(lua_State *L)
         {
-            using B = glyphs::Button;
+            using B = core::prompts::Button;
             static const std::unordered_map<std::string, B> byName = {{"up", B::Up}, {"down", B::Down}, {"left", B::Left}, {"right", B::Right}, {"cross", B::Cross}, {"circle", B::Circle},
-                                                                      {"square", B::Square}, {"triangle", B::Triangle}, {"l1", B::L1}, {"r1", B::R1}, {"start", B::Start}, {"select", B::Select}};
+                                                                      {"square", B::Square}, {"triangle", B::Triangle}, {"l1", B::L1}, {"r1", B::R1}, {"l2", B::L2}, {"r2", B::R2}, {"l3", B::L3}, {"r3", B::R3}, {"start", B::Start}, {"select", B::Select}};
             const std::string name = lower(luaL_checkstring(L, 1));
             if (name == "chord")
                 return lua_pushstring(L, padchord::holdLabel().c_str()), 1;
             const auto it = byName.find(name);
             if (it == byName.end())
                 return luaL_error(L, "pad.label: unknown button '%s'", lua_tostring(L, 1));
-            const glyphs::Device d = glyphs::active();
-            return lua_pushstring(L, glyphs::name(it->second, d == glyphs::Device::Keyboard ? glyphs::Device::PlayStation : d).c_str()), 1;
+            const core::prompts::Device d = core::prompts::active();
+            return lua_pushstring(L, core::prompts::name(it->second, d == core::prompts::Device::Keyboard ? core::prompts::Device::PlayStation : d).c_str()), 1;
         }
         // game._mission(): a mission or a side job runs. While connected the game's switch for it is also ours (no new missions): not meant
         int l_mission(lua_State *L) { return lua_pushboolean(L, sa_guest::onMission() && !net::missionsHeld()), 1; }
@@ -661,6 +667,19 @@ namespace gtasa::lua
         {
             auto num = [&](int i) { return static_cast<float>(luaL_checknumber(L, i)); };
             return lua_pushboolean(L, luahud::underControls(num(1), num(2), num(3), num(4), static_cast<int>(luaL_optinteger(L, 5, 0)))), 1;
+        }
+
+        // hud.textSize(text, size, wrap): width, height of that hud.text in the HUD's units; nil, why before the first picture
+        int l_textSize(lua_State *L)
+        {
+            size_t len;
+            const char *t = luaL_checklstring(L, 1, &len);
+            auto num = [&](int i, float lo, float hi) { return std::clamp(static_cast<float>(luaL_checknumber(L, i)), lo, hi); };
+            const float size = num(2, 4.0f, 400.0f), wrap = num(3, 0.0f, 4000.0f); // the limits of l_hud
+            float w = 0, h = 0;
+            if (!luahud::textSize(std::string(t, std::min(len, luahud::kMaxText)), size, wrap, w, h))
+                return lua_pushnil(L), lua_pushstring(L, "nothing was drawn yet"), 2;
+            return lua_pushnumber(L, w), lua_pushnumber(L, h), 2;
         }
 
         // game._hud(kind, x, y, w, h, size, round, rgba, flags, text): one thing on the HUD this frame (kind 0 text, 1 rect, 2 a button's place: text = its name;
@@ -974,7 +993,7 @@ namespace gtasa::lua
             lua_pushboolean(L, safeRel(rel) && fs::exists(m->dir / fs::u8path(rel), ec));
             return 1;
         }
-        // fs.list([dir]): the names in a folder of the mod (sorted; a folder's name ends with "/"; up to 500)
+        // fs.list([dir]): the names in a folder of the mod (sorted; a folder's name ends with "/")
         int l_fslist(lua_State *L)
         {
             Mod *m = modOf(L);
@@ -985,7 +1004,7 @@ namespace gtasa::lua
                 return luaL_error(L, "fs.list: path must stay inside the mod folder");
             std::vector<std::string> names;
             std::error_code ec;
-            for (fs::directory_iterator it(m->dir / fs::u8path(rel), ec), end; !ec && it != end && names.size() < 500; it.increment(ec))
+            for (fs::directory_iterator it(m->dir / fs::u8path(rel), ec), end; !ec && it != end; it.increment(ec))
                 names.push_back(sa_util::u8(it->path().filename()) + (it->is_directory(ec) ? "/" : ""));
             if (ec && names.empty() && !fs::is_directory(m->dir / fs::u8path(rel), ec))
                 return lua_pushnil(L), lua_pushstring(L, "not a folder"), 2;
@@ -1003,16 +1022,11 @@ namespace gtasa::lua
             const char *data = luaL_checklstring(L, 2, &len);
             if (!safeRel(rel) || rel.rfind("save/", 0) != 0)
                 return luaL_error(L, "fs.write: only below save/ in the mod folder");
-            if (len > kMaxFileBytes)
-                return luaL_error(L, "fs.write: over 1 MB");
             const fs::path p = m->dir / fs::u8path(rel);
             std::error_code ec;
             fs::create_directories(p.parent_path(), ec);
-            size_t files = 0;
-            for (fs::recursive_directory_iterator it(m->dir / "save", ec), end; !ec && it != end; it.increment(ec))
-                files += it->is_regular_file(ec);
-            if (files >= 64 && !fs::exists(p, ec))
-                return luaL_error(L, "fs.write: save/ holds 64 files already");
+            if (const std::string full = core::modinstall::spaceProblem(len, p); !full.empty())
+                return lua_pushnil(L), lua_pushstring(L, full.c_str()), 2;
             std::ofstream out(p, std::ios::binary | std::ios::trunc);
             if (!out || !out.write(data, static_cast<std::streamsize>(len)))
             {
@@ -1154,7 +1168,7 @@ namespace gtasa::lua
         int l_mpGetOut(lua_State *L)
         {
             lua_pushboolean(L, net::watch::getOutDown());
-            return lua_pushstring(L, glyphs::name(glyphs::Button::Triangle, glyphs::Device::Keyboard).c_str()), 2;
+            return lua_pushstring(L, core::prompts::name(core::prompts::Button::Triangle, core::prompts::Device::Keyboard).c_str()), 2;
         }
 
         // game._mpFight(mask or nil [, protected]): 0.7: a fight with the players of these bits (sa_net_fight.h), or its end. true, or nil and why
@@ -1266,7 +1280,7 @@ namespace gtasa::lua
             lua_register(L, "_traceback", l_traceback);
             setFns(L, "os", {{"clock", l_clock}, {"time", l_time}});
             setFns(L, "fs", {{"read", l_fsread}, {"write", l_fswrite}, {"exists", l_fsexists}, {"list", l_fslist}});
-            setFns(L, "game", {{"native", l_native}, {"frame", l_frame}, {"ms", l_ms}, {"_toast", l_toast}, {"_keydown", l_keydown}, {"_noteKey", l_noteKey}, {"_padDown", l_padDown}, {"language", l_language}, {"_tr", l_tr}, {"_hud", l_hud}, {"_map", l_map}, {"_say", l_say}, {"_weather", l_weather},
+            setFns(L, "game", {{"native", l_native}, {"frame", l_frame}, {"ms", l_ms}, {"_toast", l_toast}, {"_keydown", l_keydown}, {"_noteKey", l_noteKey}, {"_padDown", l_padDown}, {"language", l_language}, {"_tr", l_tr}, {"_hud", l_hud}, {"_textSize", l_textSize}, {"_map", l_map}, {"_say", l_say}, {"_weather", l_weather},
                           {"_vehColours", l_vehColours}, {"_lock", l_lock}, {"_track", l_track}, {"_setReg", l_setReg}, {"_setGet", l_setGet}, {"_setSet", l_setSet},
                           {"_mpId", l_mpId}, {"_mpPlayer", l_mpPlayer}, {"_mpEventId", l_mpEventId}, {"_mpSend", l_mpSend}, {"_mpGhost", l_mpSwitch<&net::watch::ghost>}, {"_mpStreets", l_mpSwitch<&net::watch::streets>}, {"_mpWatch", l_mpWatch}, {"_mpWatching", l_mpWatching}, {"_mpGetOut", l_mpGetOut}, {"_mpFight", l_mpFight}, {"_mpFighting", l_mpFighting}, {"_mpFallen", l_mpFallen}, {"_mpRevive", l_mpRevive}, {"_mpProtected", l_mpProtected},
                           {"_mpBegin", l_mpBegin}, {"_mpDone", l_mpDone}, {"_mpCurrent", l_mpCurrent}, {"_mpColour", l_mpColour}, {"_mpKey", l_mpKey}, {"_ownCar", l_ownCar}, {"_sign", l_sign},
@@ -1275,7 +1289,7 @@ namespace gtasa::lua
             lua_getglobal(L, "game");
             lua_pushlightuserdata(L, &g_frame); // any unique pointer: game.OUT marks an output operand
             lua_setfield(L, -2, "OUT");
-            lua_pushstring(L, "0.8");
+            lua_pushstring(L, "0.9");
             lua_setfield(L, -2, "api");
             lua_pop(L, 1);
             lua_newtable(L);
@@ -1538,18 +1552,7 @@ namespace gtasa::lua
             m->born = g_frame;
             m->mode = mode ? std::make_unique<const Mode>(*mode) : builtin ? nullptr : modeIn(name, dir);
             m->sig = builtin ? std::string() : signature(dir);
-            for (const std::string &line : [&] {
-                     std::vector<std::string> v;
-                     if (builtin)
-                         return v;
-                     std::ifstream in(dir / "mod.ini");
-                     std::string l;
-                     while (std::getline(in, l))
-                         v.push_back(lower(l));
-                     return v;
-                 }())
-                if (line.rfind("permissions", 0) == 0 && line.find("native_any") != std::string::npos)
-                    m->anyNative = true;
+            m->anyNative = !builtin && !core::modinstall::scriptsRevoked(dir);
             std::string text, why;
             if (!readScript(*m, "main.lua", text))
             {
@@ -1575,7 +1578,7 @@ namespace gtasa::lua
             const int fn = lua_gettop(m->L);
             newThread(*m, m->L, fn, 0, "main");
             lua_settop(m->L, 0);
-            logLine(name, "loaded" + std::string(m->anyNative ? " (native_any)" : ""));
+            logLine(name, "loaded" + std::string(m->anyNative || builtin ? "" : " (script access is off)"));
             return m;
         }
 
@@ -1734,13 +1737,14 @@ namespace gtasa::lua
                 if (m->builtin)
                     continue;
                 const std::string sig = signature(m->dir);
-                if (sig == m->sig)
+                const bool sameAccess = m->anyNative == !core::modinstall::scriptsRevoked(m->dir); // the player revoked it or gave it back
+                if (sig == m->sig && sameAccess)
                     continue;
                 const std::string name = m->name;
                 const fs::path dir = m->dir;
                 unload(m);
                 m = load(name, dir);
-                logLine(name, "reloaded (a script file changed)");
+                logLine(name, sameAccess ? "reloaded (a script file changed)" : "reloaded (script access changed)");
                 trainer::showToast("Mod reloaded: " + name);
             }
         }
@@ -2019,6 +2023,8 @@ namespace gtasa::lua
             return;
         if (sa_env::isSet("SA_LUA_WATCHDOG_MS"))
             g_watchdogMs = static_cast<uint32_t>(std::max(10, sa_env::intOr("SA_LUA_WATCHDOG_MS", 0)));
+        const platform::MemoryInfo memory = platform::memoryInfo();
+        g_memLimit = std::max<size_t>(g_memLimit, static_cast<size_t>(memory.totalBytes / (memory.phone ? 16 : 4)));
         if (sa_env::isSet("SA_LUA_MEM_MB"))
             g_memLimit = static_cast<size_t>(std::max(1, sa_env::intOr("SA_LUA_MEM_MB", 0))) << 20;
         trainer::addFrameCallback(tick);

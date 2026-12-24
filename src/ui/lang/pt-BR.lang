@@ -35,9 +35,6 @@
 32 MB (PS2)	32 MB (PS2)
 4. Restart if the game asks.	4. Reinicie se o jogo pedir.
 4:3 (original)	4:3 (original)
-5. If the mod WANTS script access, open the Mod Bay ({0}), select it and press A.	5. Se o mod PEDIR acesso aos scripts, abra a Mod Bay ({0}), selecione-o e aperte A.
-5. If the mod WANTS script access, open the Mod Bay from the Mods tab, select it and tap Allow script access.	5. Se o mod PEDIR acesso aos scripts, abra a Mod Bay na aba Mods, selecione-o e toque em Permitir acesso aos scripts.
-5. If the mod WANTS script access, open the Mod Bay from the Mods tab, select it, press R3 and choose Allow script access.	5. Se o mod PEDIR acesso aos scripts, abra a Mod Bay na aba Mods, selecione-o, aperte R3 e escolha Permitir acesso aos scripts.
 50 % (performance)	50 % (desempenho)
 59 % (balanced)	59 % (equilibrado)
 60 fps and more detail, for fast phones and tablets.	60 FPS e mais detalhe, para celulares e tablets rápidos.
@@ -78,6 +75,7 @@ Map	Mapa
 On foot	A pé
 Opens the pause menu's map and closes it again.	Abre o mapa do menu de pausa e o fecha de novo.
 PS2 buttons	Botões do PS2
+Progress since your last save is lost.	O que você jogou desde o último save será perdido.
 Reset all	Redefinir tudo
 Save as new	Salvar como novo
 Saved layouts	Layouts salvos
@@ -172,7 +170,7 @@ Below 40 real fps	Abaixo de 40 fps reais
 Below 50 real fps	Abaixo de 50 fps reais
 Below 60 real fps	Abaixo de 60 fps reais
 Better lighting on HD vehicle parts. Applies after a restart.	Iluminação melhor em peças de veículos HD. Vale após reiniciar.
-Big script packs need this. Changing it restarts the scripts.	Pacotes grandes de scripts precisam disso. Mudar reinicia os scripts.
+On for every mod. Turn it off if you don't trust this mod's scripts: the ones that need it stop.	Ligado em todos os mods. Desligue se não confia nos scripts deste mod: os que precisam dele param.
 Bigger rows and buttons in menus. Auto turns it on for touch screens.	Linhas e botões maiores nos menus. Auto liga em telas de toque.
 Bikes	Motos e bicicletas
 Bilinear (original)	Bilinear (original)
@@ -200,6 +198,7 @@ CJ takes no damage while it is on: bullets, falls, fire and explosions leave his
 CLEO scripts	Scripts CLEO
 CRT filter	Filtro CRT
 Camera	Câmera
+Camera centres behind CJ	Câmera centraliza atrás de CJ
 Camera follows the player	A câmera segue o jogador
 Camera sensitivity	Sensibilidade da câmera
 Camera smoothing	Suavização da câmera
@@ -409,6 +408,7 @@ FIND A MOD	ACHAR UM MOD
 FPS counter size	Tamanho do contador de FPS
 FPS counter text	Texto do contador de FPS
 FSR 1 (sharp)	FSR 1 (nítido)
+Fair enemy aim on foot	Mira inimiga justa a pé
 Far streets and cars glow at night.	Ruas e carros distantes brilham à noite.
 Fast loading screens	Telas de carregamento rápidas
 File: {0}	Arquivo: {0}
@@ -496,6 +496,13 @@ Graphics	Gráficos
 Graphics card	Placa de vídeo
 Greyed because Render scale (F2 > Graphics > Quality) is not "Match window": the other scales draw at a fixed multiple of 640x448 (the upscaler enlarges those too). The row "Match window and 67 %" below switches Render scale to Match window and sets 67 % in one step.	Esmaecido porque a Escala de render (F2 > Gráficos > Qualidade) não está em "Igual à janela": as outras escalas desenham em um múltiplo fixo de 640x448 (o upscaler também amplia essas). A linha "Igual à janela e 67 %" abaixo muda a Escala de render para Igual à janela e define 67 % de uma vez.
 Grow model memory when needed	Aumentar a memória de modelos quando precisar
+Gyro aiming	Mira por giroscópio
+Turn the controller to aim. Needs a pad with a gyro, or a phone.	Gire o controle para mirar. Precisa de um controle com giroscópio ou de um celular.
+While aiming	Ao mirar
+Gyro sensitivity	Sensibilidade do giroscópio
+How far the camera turns for a turn of the controller. 5 is one to one.	Quanto a câmera gira para uma volta do controle. 5 é um para um.
+Invert gyro vertical	Inverter giroscópio vertical
+Tilting the controller up looks down.	Inclinar o controle para cima olha para baixo.
 HESOYAM: health, armour, $250,000	HESOYAM: vida, colete, $250.000
 HUD	HUD
 HUD layout	Layout do HUD
@@ -804,7 +811,6 @@ Nodes of the world's sector lists for buildings, objects and peds. Scaled with t
 None	Nenhum
 None (stock)	Nenhum (original)
 Normal weather cycle	Ciclo de clima normal
-Not available in SA yet: the game keeps running in the background.	Ainda não disponível no SA: o jogo continua rodando em segundo plano.
 Not changed: 	Não mudou: 
 Not changed: the script's own key.	Sem alteração: a tecla do próprio script.
 Not changed: {0}	Não mudou: {0}
@@ -1270,7 +1276,7 @@ Stops every script and starts the mods' scripts again from their files.	Para tod
 Stops game time (day and night stay as they are).	Para o tempo do jogo (dia e noite ficam como estão).
 Stored in the mod's own file {0} ({1}).	Salvo no próprio arquivo do mod {0} ({1}).
 Stream cap	Limite de streaming
-Streamed models and textures in memory against the budget (Graphics > Draw distance > Model memory).	Modelos e texturas carregados em relação ao limite (Gráficos > Distância de visão > Memória de modelos).
+Streamed models and textures in memory against the budget (Graphics > Advanced > Model memory).	Modelos e texturas carregados em relação ao limite (Gráficos > Avançado > Memória de modelos).
 Stretch	Esticar
 Strong	Forte
 Style	Estilo
@@ -1526,7 +1532,7 @@ Weather	Clima
 Weather lock off	Trava do clima desligada
 Weather locked: {0}	Clima travado: {0}
 Weather: {0}	Clima: {0}
-What happens when another window is in front.	O que acontece quando outra janela está na frente.
+What happens when another window is in front. A multiplayer game is only muted, never paused.	O que acontece quando outra janela está na frente. Uma partida multijogador só fica sem som, nunca em pausa.
 What it changes: {0}	O que ele muda: {0}
 What it does	O que faz
 What the debug overlay shows.	O que o overlay de debug mostra.
@@ -1569,7 +1575,6 @@ a mod's new vehicle	veículo novo de um mod
 add	adicionar
 all {0} off	todos os {0} desligados
 all {0} on	todos os {0} ligados
-allowed	permitido
 also touches	também mexe em
 also touches: {0}	também mexe em: {0}
 also used by: {0}	também usada por: {0}
@@ -1578,7 +1583,6 @@ and {0} more	e mais {0}
 animation file	arquivo de animação
 animation files	arquivos de animação
 animation files applied	arquivos de animação aplicados
-asked	pedida
 back	voltar
 blank	vazio
 break your save.	estragar seu save.
@@ -1700,6 +1704,7 @@ your sign-in expired.	seu login expirou.
 {0} thing(s) are left out by the loader (the mod's switch row says why).	{0} item(ns) deixado(s) de fora pelo carregador (a linha da chave do mod diz por quê).
 {0} toggles it too.	{0} também alterna.
 {0} unlock(s) could not be sent and were dropped.	{0} desbloqueio(s) não puderam ser enviados e foram descartados.
+{0}: {1}. {2} lost this key.	{0}: {1}. {2} perdeu esta tecla.
 {0}: cleared	{0}: limpo
 {0}: defaults restored	{0}: padrões restaurados
 {0}: done	{0}: pronto
@@ -1756,6 +1761,7 @@ English	English
 A snapshot is taken before every profile switch.	Um instantâneo é feito antes de cada troca de perfil.
 A soft glow around lit brake, reverse, turn signal and emergency lamps.	Um brilho suave em volta das luzes acesas de freio, ré, seta e emergência.
 Advanced	Avançado
+After you get out of a car, enemies aim like they do when you never drove. Off is the PS2.	Depois de sair de um carro, os inimigos miram como se você nunca tivesse dirigido. Desligado é o jeito do PS2.
 CLEO scripts are switched off.	Os scripts CLEO estão desligados.
 CONFLICT {0}	CONFLITO {0}
 Clock position	Posição do relógio
@@ -1964,6 +1970,7 @@ Loses	Perde
 Movement	Movimento
 Next drive-by weapon. Shift + wheel up works too.	Próxima arma para atirar do carro. Shift + roda para cima também funciona.
 Next weapon (vehicle)	Próxima arma (veículo)
+On foot the camera swings back behind CJ as he runs, a moment after you stop moving the mouse or touch.	A pé, a câmera volta para trás de CJ pouco depois de você soltar o mouse ou o toque.
 On foot: L1 (the game's "fire when targeting" button; also part of the cheat codes).	A pé: L1 (o botão "atirar ao mirar" do jogo; também faz parte dos códigos de cheat).
 On foot: R3. In a vehicle: L2 + R2 together. The middle mouse button does the same.	A pé: R3. Num veículo: L2 + R2 juntos. O botão do meio do mouse faz o mesmo.
 On foot: crouch (left stick click, L3).	A pé: agachar (clique no analógico esquerdo, L3).
@@ -1994,13 +2001,11 @@ Trucks / Heavy	Caminhões / Pesados
 Vehicle mission	Missão de veículo
 NOT TRIED YET	AINDA NÃO TESTADO
 PARTLY	EM PARTE
-NEEDS SCRIPT ACCESS	PRECISA DE ACESSO AOS SCRIPTS
+SCRIPT ACCESS OFF	ACESSO AOS SCRIPTS DESLIGADO
 REPLACED	SUBSTITUÍDO
 Race each other	Apostar corrida
 Fight each other	Lutar entre vocês
 Opens the fight menu: how many kills, which weapons, which place. The others get an invitation. Weapons, money and place are as before afterwards.	Abre o menu de lutas: quantas mortes, quais armas, qual lugar. Os outros recebem um convite. Depois, armas, dinheiro e lugar ficam como antes.
-All games for several players.	Todos os jogos para vários jogadores.
-More games	Mais jogos
 {0} Made by {1}.	{0} Criado por {1}.
 {0} players	{0} jogadores
 {0} to {1} players	{0} a {1} jogadores
@@ -2015,13 +2020,14 @@ It works in part. Files the game can't use: {0}, for example {1}.	Funciona em pa
 It works in part. Its archive of the whole game's files is left out: {1}.	Funciona em parte. O arquivo com os dados do jogo inteiro fica de fora: {1}.
 It works in part. Scripts that stopped: {0}, for example {1}.	Funciona em parte. Scripts que pararam: {0}, por exemplo {1}.
 Its script ran for a while and then stopped: {1}.	O script rodou por um tempo e depois parou: {1}.
+A script of it has a mistake and does not run: {1}	Um script dele tem um erro e não roda: {1}
 It needs another mod that is missing or off: {1}.	Precisa de outro mod que falta ou está desligado: {1}.
 There are only PC plug-ins in it. They can't run here.	Só há plug-ins de PC nele. Eles não rodam aqui.
 Its script needs the PC game and can't run here: {1}.	O script precisa do jogo de PC e não roda aqui: {1}.
 None of its files fit this game. It is for a PC plug-in or another game.	Nenhum dos arquivos serve neste jogo. É para um plug-in de PC ou outro jogo.
 The game can't read this kind of file: {1}.	O jogo não consegue ler este tipo de arquivo: {1}.
 It is still packed: {1}. Unpack it and install what is inside.	Ainda está compactado: {1}. Descompacte e instale o conteúdo.
-Its script stopped. It needs script access: {1}.	O script parou. Precisa de acesso aos scripts: {1}.
+You took its script access away, so its script stopped: {1}.	Você tirou o acesso aos scripts dele, então o script parou: {1}.
 Another mod replaces all its files: {1}. To use this one, let it load later.	Outro mod substitui todos os arquivos: {1}. Para usar este, faça-o carregar depois.
 There is only a readme or pictures in it.	Só há um leia-me ou imagens nele.
 The game has not loaded this mod yet. Start the game to see if it works.	O jogo ainda não carregou este mod. Inicie o jogo para ver se funciona.
@@ -2047,7 +2053,6 @@ Full	Cheio
 Game of {0}	Jogo de {0}
 Games on the same Wi-Fi or cable network show up here by themselves.	Jogos na mesma rede Wi-Fi ou a cabo aparecem aqui sozinhos.
 How many can play, you included. Four is the usual choice. 5 to 8 ask more of the host: a fast line and a strong device.	Quantos podem jogar, contando você. O normal são quatro. De 5 a 8 exigem mais do anfitrião: uma conexão rápida e um aparelho potente.
-How others join	Como os outros entram
 In the same network your game is found by itself. Over the internet a VPN such as Tailscale or ZeroTier puts both in one network.	Na mesma rede seu jogo é encontrado sozinho. Pela internet, uma VPN como Tailscale ou ZeroTier coloca os dois em uma rede.
 In your car	No seu carro
 It ended.	Acabou.
@@ -2084,7 +2089,7 @@ The host has version {0}, you have {1}. Both need the same one.	O anfitrião tem
 The invite is copied. Paste it into a message to your friends.	O convite foi copiado. Cole em uma mensagem para seus amigos.
 The share menu does not open. Copy the invite instead.	O menu de compartilhar não abre. Copie o convite.
 Try again: Settings > Multiplayer	Tente de novo: Configurações > Multijogador
-Up to eight people in one San Andreas, each with their own disc. From the moment you host or join, achievements are off until you close the game.	Até oito pessoas em um só San Andreas, cada uma com o seu disco. Ao abrir ou entrar em um jogo, as conquistas ficam desligadas até você fechar o jogo.
+From the moment you host or join, achievements are off until you close the game.	Ao abrir ou entrar em um jogo, as conquistas ficam desligadas até você fechar o jogo.
 You have not copied an invite yet. Copy the host's whole message, then press this again.	Você ainda não copiou um convite. Copie a mensagem inteira do anfitrião e aperte aqui de novo.
 Your addresses and the join code in one message. Send it to your friends: they press Paste invite.	Seus endereços e o código de entrada em uma mensagem. Envie aos seus amigos: eles apertam Colar convite.
 Your game is open, but its address is another one now. Send a new invite: Settings > Multiplayer	Seu jogo está aberto, mas o endereço agora é outro. Envie um novo convite: Configurações > Multijogador
@@ -2103,7 +2108,6 @@ Play with friends in your network: start a game or join one. Opens its own page.
 Play with up to seven friends in your network: start a game for others or join one.	Jogue com até sete amigos na sua rede: abra um jogo para os outros ou entre em um.
 Player {0}	Jogador {0}
 Press again	Aperte de novo
-Start a game	Abrir um jogo
 Start the game for others	Abrir o jogo para os outros
 Tell it to the people you play with.	Passe para as pessoas com quem você joga.
 That is no address. It looks like 192.168.1.20	Isso não é um endereço. Ele é assim: 192.168.1.20
@@ -2294,6 +2298,19 @@ Unblock	Desbloquear
 Waiting for your friend's game...	Esperando o jogo do seu amigo...
 Who can find this game?	Quem pode achar este jogo?
 Who may join	Quem pode entrar
+Host a game	Criar um jogo
+Who can join, how many, and the rules.	Quem pode entrar, quantos, e as regras.
+Your name, joining by address, and a test of the connection.	Seu nome, entrar pelo endereço e um teste da conexão.
+Games nearby	Jogos por perto
+Change name	Mudar nome
+Invite a friend	Convidar um amigo
+The code, and a message to send.	O código e uma mensagem para enviar.
+Race, fight and more	Corrida, luta e mais
+Everybody gets an invitation and can say no.	Todos recebem um convite e podem recusar.
+Host settings	Ajustes do anfitrião
+Who may join, and what is allowed.	Quem pode entrar e o que é permitido.
+The host chooses them.	O anfitrião escolhe.
+Connection	Conexão
 You and this player see each other's network address. Is it really your friend? The four signs behind the name stay the same for one player.	Você e este jogador veem o endereço de rede um do outro. É mesmo seu amigo? Os quatro sinais depois do nome não mudam para um mesmo jogador.
 Your Wi-Fi, and a VPN such as Tailscale. Nobody else gets an answer. For friends in other homes choose Friends with my code.	Seu Wi-Fi e uma VPN como o Tailscale. Mais ninguém recebe resposta. Para amigos em outras casas, escolha Amigos com meu código.
 No direct connection between your two networks. A VPN or a security app such as Kaspersky can cause this: pause it and join again. Otherwise use the same Wi-Fi, or Tailscale on both devices.	Não há conexão direta entre as duas redes. Uma VPN ou um app de segurança como o Kaspersky pode ser a causa: pause-o e entre de novo. Se não der, usem o mesmo Wi-Fi ou o Tailscale nos dois aparelhos.
@@ -2355,6 +2372,7 @@ Saves where you stand. The save in this slot is replaced.	Salva onde você está
 Saves where you stand.	Salva onde você está.
 Save in one of your eight slots	Salvar em um dos seus oito espaços
 Quick saves and autosaves never replace one of your eight saves.	Salvamentos rápidos e automáticos nunca substituem um dos seus oito jogos salvos.
+Quick saves and autosaves never replace your own saves.	Os saves rápidos e os autosaves nunca substituem os seus próprios saves.
 Tap here to give up	Toque aqui para desistir
 Press {0} to answer	Aperte {0} para responder
 Hold {0} to answer	Segure {0} para responder
@@ -2372,3 +2390,110 @@ Import icon pack	Importar pacote de ícones
 A zip of .svg pictures named after what the buttons do (docs: Icon packs).	Um zip de imagens .svg com o nome do que os botões fazem (documentação: Icon packs).
 Choose file	Escolher arquivo
 Built-in	Incluídos
+OK	OK
+ENTER TEXT	DIGITE UM TEXTO
+ENTER A NUMBER	DIGITE UM NÚMERO
+Far	Longe
+Very far	Muito longe
+Custom	Personalizado
+How far you see the world in full detail. Farther costs frame rate.	Até onde você vê o mundo com todos os detalhes. Mais longe custa quadros por segundo.
+Gamepad layout	Layout do controle
+Modern: the triggers are gas and brake in cars and on motorbikes.	Moderno: em carros e motos, os gatilhos são acelerador e freio.
+Classic	Clássico
+Modern	Moderno
+Aimed ped's health	Saúde do alvo
+Arrow	Seta
+Bar	Barra
+Bar: a health bar over the person you aim at. Arrow: a small arrow, green to red with their health.	Barra: uma barra de vida sobre a pessoa mirada. Seta: uma seta pequena, de verde a vermelho conforme a vida.
+Grass	Grama
+Faster frames	Quadros mais rápidos
+Draws a frame while the game works on the next one. Helps when the processor is too slow for your frame rate. Off in multiplayer.	Desenha um quadro enquanto o jogo prepara o próximo. Ajuda quando o processador é lento demais para a sua taxa de quadros. Desligado no multijogador.
+Off on this computer: it has too few processor cores.	Desligado neste computador: ele tem poucos núcleos de processador.
+Off on this computer: it has too little memory.	Desligado neste computador: ele tem pouca memória.
+Off on handhelds.	Desligado em portáteis.
+Off until the next start: it had a problem.	Desligado até a próxima inicialização: houve um problema.
+Resting: it makes nothing faster here right now.	Em pausa: não acelera nada aqui no momento.
+At work now.	Em uso agora.
+Resting: not needed right now.	Em pausa: não é preciso agora.
+The grass that grows on the ground. Simple is easier on a weak graphics chip.	A grama que cresce no chão. Simples exige menos de um chip gráfico fraco.
+Orientation	Orientação
+Which way up you play. Auto turns with the phone.	Em que posição você joga. Auto gira com o celular.
+Portrait	Vertical
+Landscape	Horizontal
+Aim by turning the phone	Mirar girando o celular
+At 100 % the camera turns as far as the phone does.	Em 100 %, a câmera gira tanto quanto o celular.
+For the gyro only.	Só para o giroscópio.
+Gyro speed	Velocidade do giroscópio
+How strongly the phone vibrates.	A força com que o celular vibra.
+Leaning it	Inclinando
+Look left and right by	Olhar para os lados
+Phone	Celular
+Reverse left and right	Inverter esquerda e direita
+Reverse up and down	Inverter cima e baixo
+The camera follows the phone's movement.	A câmera segue o movimento do celular.
+The phone vibrates where a controller would. A connected controller vibrates by itself.	O celular vibra quando um controle vibraria. Um controle conectado vibra sozinho.
+Turn the phone as if you looked around with it, or lean it like a steering wheel.	Gire o celular como se olhasse com ele, ou incline como um volante.
+Turning it	Girando
+Vibrate the phone	Vibrar o celular
+Vibration strength	Força da vibração
+A tattoo for each part of the body.	Uma tatuagem para cada parte do corpo.
+A tattoo for this part of the body. Left / Right try the next one, Enter opens the whole list.	Uma tatuagem para esta parte do corpo. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Back to plain CJ: no tattoos, hats, glasses, chains, watches or costume, and the plain haircut, torso, legs and shoes.	Volta ao CJ básico: sem tatuagens, chapéus, óculos, correntes, relógios ou fantasia, e com o corte de cabelo, o torso, as pernas e os sapatos de sempre.
+CJ's haircut. Left / Right try the next one, Enter opens the whole list.	O corte de cabelo do CJ. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Caps, hats, helmets and bandanas. Left / Right try the next one, Enter opens the whole list.	Bonés, chapéus, capacetes e bandanas. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Chains and necklaces. Left / Right try the next one, Enter opens the whole list.	Correntes e colares. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Change CJ's clothes, haircut and tattoos from anywhere: every piece the shops sell, and outfits you keep.	Troque a roupa, o cabelo e as tatuagens do CJ de qualquer lugar: todas as peças das lojas e os looks que você guardar.
+Costume	Fantasia
+Glasses and masks	Óculos e máscaras
+Glasses, shades and face masks. Left / Right try the next one, Enter opens the whole list.	Óculos, óculos escuros e máscaras. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Haircut	Corte de cabelo
+Hat	Chapéu
+Keep how CJ looks as outfit {0}	Guardar o visual do CJ como look {0}
+Keep how CJ looks now as an outfit and put it on again later.	Guarde o visual atual do CJ como look e vista de novo depois.
+Keeps what CJ wears now in this outfit. It replaces what was there and is kept between runs.	Guarda neste look o que o CJ está vestindo. Substitui o que havia e continua depois de fechar o jogo.
+Left chest	Peito esquerdo
+Left lower arm	Antebraço esquerdo
+Left upper arm	Braço esquerdo (parte de cima)
+Legs	Pernas
+Lower back	Parte baixa das costas
+Necklace	Colar
+No player yet	Ainda não há jogador
+No price list	Sem lista de preços
+Not in the list	Não está na lista
+Outfit {0} is empty	O look {0} está vazio
+Outfit {0} on	Look {0} vestido
+Outfit {0} saved	Look {0} guardado
+Outfits	Looks
+Plain CJ	CJ básico
+Put on outfit {0}	Vestir o look {0}
+Puts it on CJ now. It stays in the game's save like clothes bought in a shop.	Veste o CJ agora. Fica no jogo salvo como uma roupa comprada em loja.
+Puts on the clothes, haircut and tattoos kept in this outfit.	Veste as roupas, o cabelo e as tatuagens guardados neste look.
+Right chest	Peito direito
+Right lower arm	Antebraço direito
+Right upper arm	Braço direito (parte de cima)
+Shirts, jackets and tops. Left / Right try the next one, Enter opens the whole list.	Camisas, jaquetas e blusas. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Shoes	Sapatos
+Shoes and boots. Left / Right try the next one, Enter opens the whole list.	Sapatos e botas. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Stomach	Barriga
+Take everything off	Tirar tudo
+Take it off	Tirar
+Takes this piece off. CJ is built again with it gone.	Tira esta peça. O CJ é montado de novo sem ela.
+Tattoos	Tatuagens
+The game's price list was not found	A lista de preços do jogo não foi encontrada
+The game's shop price list could not be read, so there is nothing to choose from.	Não deu para ler a lista de preços das lojas, então não há o que escolher.
+The host turned the trainer off	O anfitrião desligou o trainer
+These clothes are CJ's. They show when you are CJ again (Player > Skin > Reset to CJ).	Essa roupa é do CJ. Aparece quando você voltar a ser o CJ (Jogador > Skin > Voltar ao CJ).
+Torso	Torso
+Trousers and shorts. Left / Right try the next one, Enter opens the whole list.	Calças e shorts. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Upper back	Costas
+Wardrobe	Guarda-roupa
+Wardrobe (clothes)	Guarda-roupa (roupas)
+Watch	Relógio
+Watches. Left / Right try the next one, Enter opens the whole list.	Relógios. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+Whole costumes, like the cop or the pimp suit. Left / Right try the next one, Enter opens the whole list.	Fantasias completas, como a de policial ou a de cafetão. Esquerda / Direita testam o próximo, Enter abre a lista inteira.
+You are not CJ	Você não é o CJ
+You are not CJ. The clothes show when you are CJ again.	Você não é o CJ. A roupa aparece quando você voltar a ser ele.
+changes show later	aparece depois
+empty	vazio
+not found	não encontrado
+wearing	vestido

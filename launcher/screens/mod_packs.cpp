@@ -14,8 +14,8 @@
 #include "util/str.h"
 #include "util/u8path.h"
 
-#include "../../src/game/sa_mod_install.h"
-#include "../../src/game/sa_mod_limits.h"
+#include "../../src/core/mods/mod_install.h"
+#include "../../src/core/mods/mod_limits.h"
 #include "../../src/platform/memory.h"
 
 #include <algorithm>
@@ -33,7 +33,7 @@ namespace screens::modpacks
     using ui::ButtonStyle;
     namespace fs = std::filesystem;
     namespace mp = launcher::modpacks;
-    namespace mi = gtasa::modinstall;
+    namespace mi = core::modinstall;
 
     namespace
     {
@@ -83,13 +83,30 @@ namespace screens::modpacks
         }
         Color partStatusColor(const std::string &s)
         {
-            return s == "works" ? theme::kTeal : s == "partly" ? theme::kAmber : s == "not_yet" ? theme::kRed : theme::kDim;
+            return s == "works" ? theme::kTeal : s == "not_yet" ? theme::kRed : theme::kDim;
         }
         Color packBadgeColor(const std::string &b) { return partStatusColor(b == "works_in_part" ? "partly" : b); }
-        // the badge as a mark: a tick, a cross, a question mark (not tried), an exclamation mark for everything between
+        // the badge as a mark: a tick, a cross, a question mark (not tried), a quiet "i" for "in part" (the open card lists what is missing).
+        // Never the triangle: most mods work in part, and nothing has to be done about it
         char32_t badgeMark(const std::string &b)
         {
-            return b == "works" ? theme::icon::kCheck : b == "not_yet" ? theme::icon::kCancel : b == "untested" ? theme::icon::kHelp : theme::icon::kWarning;
+            return b == "works" ? theme::icon::kCheck : b == "not_yet" ? theme::icon::kCancel : b == "untested" ? theme::icon::kHelp : theme::icon::kInfo;
+        }
+        std::string badgeWord(const std::string &b) { return statusWord(b == "works_in_part" ? "partly" : b); }
+        // the mark and its word; its width
+        float badgeLabel(float x, float cy, const std::string &b)
+        {
+            const float size = px(theme::smallText()), w = measure(kFontSemibold, size, badgeWord(b));
+            drawIcon(kFontIcons, px(14), x + px(7), cy, packBadgeColor(b), badgeMark(b));
+            ui::label(kFontSemibold, size, {x + px(20), cy - px(12), w + px(1), px(24)}, packBadgeColor(b), badgeWord(b));
+            return px(20) + w;
+        }
+        float badgeColumn() // as wide as the longest word, so the marks of all rows stand in one line
+        {
+            float w = 0;
+            for (const char *b : {"works", "works_in_part", "not_yet", "untested"})
+                w = std::max(w, measure(kFontSemibold, px(theme::smallText()), badgeWord(b)));
+            return px(20) + w + px(12);
         }
 
         const char *platformKey()
@@ -168,7 +185,7 @@ namespace screens::modpacks
             std::error_code ec;
             c.problem.clear();
             c.readable = mp::packFileNames(p, c.names, c.size, &sizes, &c.problem);
-            c.parts = mp::packParts(c.names, sizes, !fs::is_directory(p, ec), c.bytes);
+            c.parts = mp::packParts(c.names, sizes, c.bytes);
             c.match = mp::Match::No;
             c.why.clear();
         }
@@ -212,7 +229,7 @@ namespace screens::modpacks
             std::vector<const mp::Part *> out;
             if (r && c.match != mp::Match::No)
                 for (const mp::Part &p : r->parts)
-                    if (const auto [bytes, fits] = mp::partBytes(c.parts, p.match); p.choice && bytes && fits)
+                    if (p.choice && mp::partBytes(c.parts, p.match))
                         out.push_back(&p);
             return out;
         }
@@ -222,7 +239,7 @@ namespace screens::modpacks
             uint64_t n = c.bytes;
             for (const mp::Part *p : choices(c, r))
                 if (const auto it = c.include.find(p->match); it != c.include.end() && !it->second)
-                    n -= std::min(n, mp::partBytes(c.parts, p->match).first);
+                    n -= std::min(n, mp::partBytes(c.parts, p->match));
             return n;
         }
         // a choice starts on where the disk has room for it and the computer has the memory, and it is not installed from elsewhere
@@ -239,8 +256,7 @@ namespace screens::modpacks
 
         std::vector<std::string> chosenInstallArgs(const Card &c, const mp::Recipe *r)
         {
-            // --big: the page has said what it takes and what is free, so the installer does not ask again
-            std::vector<std::string> a = {"install", launcher::pathText(c.file), "--big"};
+            std::vector<std::string> a = {"install", launcher::pathText(c.file)};
             if (r && c.match != mp::Match::No)
             {
                 const std::vector<std::string> extra = mp::recipeInstallArgs(*r);
@@ -528,7 +544,7 @@ namespace screens::modpacks
 
         // ---- one card --------------------------------------------------------------------------------------------------
         // The row: what is always there. A press opens or closes the card.
-        // on again: without the parts that were off before, or that the recipe left off (`left_off`, src/game/sa_mod_pack.h)
+        // on again: without the parts that were off before, or that the recipe left off (`left_off`, src/core/mods/mod_pack.h)
         void switchParts(App &app, const std::vector<const Json *> &parts, bool anyOn, const std::string &name)
         {
             std::vector<std::string> all, back;
@@ -550,9 +566,9 @@ namespace screens::modpacks
             const float lead = px(28), top = c.y; // the arrow's room
             const std::string name = r ? r->name : tr("Another pack");
             const std::string badge = r ? mp::recipeBadge(*r) : std::string();
-            const float badgeW = r ? px(26) : 0;
-            const std::string kind = r && !r->mod ? tr("Pack") : std::string();
-            const float kindW = kind.empty() ? 0 : ui::pillWidth(kind) + px(8);
+            const float badgeW = r ? badgeColumn() : 0;
+            const std::string kind = !r ? std::string() : !r->tag.empty() ? r->tag : !r->mod ? tr("Pack") : std::string();
+            const float kindW = kind.empty() ? 0 : ui::pillWidth(kind) + px(14); // with the gap after it
             const std::string get = tr("Get");
             const float ctlW = !r ? 0 : std::max(px(56), ui::buttonWidth(get)) + px(12);
             const float nameW = c.w - lead - ctlW - (narrow || !r ? 0 : badgeW + kindW + px(12));
@@ -564,7 +580,7 @@ namespace screens::modpacks
             for (const Json *p : parts)
                 on += (*p)["enabled"].boolean();
             const std::string state = running                   ? tr("Installing")
-                                      : parts.empty()           ? tr("Not installed")
+                                      : parts.empty()           ? std::string() // "Get" says it
                                       : on == int(parts.size()) ? tr("Installed")
                                       : on == 0                 ? tr("Installed, switched off")
                                                                 : trf("Installed, {0} of {1} on", {std::to_string(on), std::to_string(parts.size())});
@@ -572,7 +588,7 @@ namespace screens::modpacks
             const float small = px(theme::smallText());
             const float nameH = ui::paragraphHeight(kFontSemibold, px(theme::kHeading), nameW, name, 1.25f);
             const float underH = ui::paragraphHeight(kFontBody, small, c.w - lead - ctlW, under, 1.3f);
-            const float stateH = r && (narrow || !parts.empty()) ? px(24) : 0; // "Not installed" fits beside the author on a wide page
+            const float stateH = r && (narrow || !state.empty()) ? px(24) : 0;
             const float h = std::max(px(theme::tap(44)), nameH + underH + stateH);
             if (!c.dry)
             {
@@ -583,9 +599,9 @@ namespace screens::modpacks
                 ui::paragraph(kFontSemibold, px(theme::kHeading), {c.x + lead, y, nameW, 0}, theme::kText, name, 1.25f);
                 if (r && !narrow)
                 {
-                    drawIcon(kFontIcons, px(16), c.x + c.w - ctlW - badgeW * 0.5f, mid, packBadgeColor(badge), badgeMark(badge));
+                    badgeLabel(c.x + c.w - ctlW - badgeW, mid, badge);
                     if (!kind.empty())
-                        ui::pill({c.x + c.w - ctlW - badgeW - kindW, mid - px(12), kindW, px(24)}, kind, theme::kDim);
+                        ui::pill({c.x + c.w - ctlW - badgeW - kindW, mid - px(12), kindW - px(14), px(24)}, kind, theme::kDim);
                 }
                 if (r && !running)
                 {
@@ -604,17 +620,16 @@ namespace screens::modpacks
                     }
                 }
                 y += nameH;
-                ui::paragraph(kFontBody, small, {c.x + lead, y, c.w - lead - ctlW, 0}, theme::kDim, under + (stateH > 0 || !r ? "" : "  \xC2\xB7  " + state), 1.3f);
+                ui::paragraph(kFontBody, small, {c.x + lead, y, c.w - lead - ctlW, 0}, theme::kDim, under, 1.3f);
                 y += underH;
                 float x = c.x + lead;
                 if (stateH > 0 && narrow)
                 {
-                    drawIcon(kFontIcons, px(15), x + px(7), y + px(13), packBadgeColor(badge), badgeMark(badge));
-                    x += badgeW + px(10);
+                    x += badgeLabel(x, y + px(13), badge) + px(12);
                     if (!kind.empty())
                     {
-                        ui::pill({x, y + px(2), kindW, px(22)}, kind, theme::kDim);
-                        x += kindW + px(10);
+                        ui::pill({x, y + px(2), kindW - px(14), px(22)}, kind, theme::kDim);
+                        x += kindW;
                     }
                 }
                 if (stateH > 0)
@@ -652,6 +667,7 @@ namespace screens::modpacks
                     for (const std::string &issue : r->knownIssues)
                         c.text(kFontBody, px(theme::smallText()), theme::kDim, "\xE2\x80\xA2 " + tr(issue), 1.3f);
                 }
+                c.y = addonRows(app, *r, {c.x, c.y, c.w, 0}, c.y, dry);
                 std::string facts;
                 auto fact = [&](const std::string &t) { facts += (facts.empty() ? "" : "  \xC2\xB7  ") + t; };
                 if (r->downloadMb > 0)
@@ -697,7 +713,7 @@ namespace screens::modpacks
                     auto names = [&](const char *status) {
                         std::string all;
                         for (const mp::Part &p : r->parts)
-                            if (p.status == status && p.note.empty() && !p.match.empty())
+                            if (p.status == status && p.note.empty() && !p.match.empty() && !mp::untestedAddon(p))
                                 all += (all.empty() ? "" : ", ") + p.match;
                         if (!all.empty())
                             line(partStatusColor(status), theme::kText, statusWord(status) + ": " + all);
@@ -705,7 +721,7 @@ namespace screens::modpacks
                     names("works");
                     names("partly");
                     for (const mp::Part &p : r->parts)
-                        if (!p.note.empty())
+                        if (!p.note.empty() && !mp::untestedAddon(p)) // the add-ons are listed above
                             line(partStatusColor(p.status), theme::kText, (p.match.empty() ? tr("Everything else") : p.match) + ": " + tr(p.note));
                     names("not_yet");
                     for (const auto &nv : r->never)
@@ -931,7 +947,7 @@ namespace screens::modpacks
                     {
                         const std::string title = trf("Include {0}", {p->match});
                         const std::string elsewhere = installedElsewhere(app, r->id, p->match);
-                        std::string detail = trf("{0} more on the disk.", {core::sizeText(double(mp::partBytes(cd.parts, p->match).first))});
+                        std::string detail = trf("{0} more on the disk.", {core::sizeText(double(mp::partBytes(cd.parts, p->match)))});
                         if (p->memoryMb > 0)
                             detail += " " + trf("Needs {0} of memory.", {mp::recipeMbText(p->memoryMb)});
                         if (!memoryEnough(*p))
@@ -1029,6 +1045,52 @@ namespace screens::modpacks
         }
     }
 
+    float addonRows(App &app, const mp::Recipe &recipe, Rect r, float y, bool dry)
+    {
+        const Json &list = app.mods["mods"];
+        const float small = px(theme::smallText()), rowH = px(theme::tap(28));
+        bool first = true;
+        for (size_t i = 0; i < recipe.parts.size(); ++i)
+        {
+            const mp::Part &p = recipe.parts[i];
+            if (!mp::untestedAddon(p))
+                continue;
+            if (first)
+            {
+                y += px(4);
+                if (!dry)
+                    ui::label(kFontSemibold, small, {r.x, y, r.w, px(20)}, theme::kText, tr("Untested add-ons"));
+                y += px(24);
+                first = false;
+            }
+            if (!dry)
+            {
+                const Json *mod = nullptr; // the installed folder of it
+                for (size_t k = 0; k < list.size(); ++k)
+                    if (list[k]["pack_id"].str() == recipe.id && mp::partOfFolder(recipe, list[k]["name"].str()) == &p)
+                        mod = &list[k];
+                ui::pushId("#addon" + recipe.id);
+                drawIcon(kFontIcons, px(13), r.x + px(7), y + rowH * 0.5f, theme::kAmber, theme::icon::kHelp);
+                const Rect text{r.x + px(22), y, r.w - px(22) - (mod ? px(52) : 0.0f), rowH};
+                ui::label(kFontBody, small, text, theme::kText, p.match);
+                if (!p.note.empty())
+                {
+                    ui::interact(ui::id(p.match), text, false);
+                    ui::tooltip(ui::id(p.match), text, tr(p.note));
+                }
+                if (mod)
+                {
+                    bool on = (*mod)["enabled"].boolean();
+                    if (ui::toggle("#on" + p.match, {r.right() - px(44), y, px(44), rowH}, on, !app.busy()))
+                        app.startModsCommand({on ? "enable" : "disable", (*mod)["name"].str()}, on ? trf("Turning on {0}", {p.match}) : trf("Turning off {0}", {p.match}));
+                }
+                ui::popId();
+            }
+            y += rowH;
+        }
+        return first ? y : y + px(10);
+    }
+
     bool installShown() { return g.ran; }
 
     void cannedState(const std::string &full)
@@ -1053,9 +1115,9 @@ namespace screens::modpacks
                            : std::vector<std::string>{"modloader/Proper Fixes/a.dff", "modloader/Proper Vehicles Retex/b.dff", "modloader/RoSA Project Evolved/c.img", "models/a.txd",
                        "audio/a.dat", "gta_sa.exe", "CLEO/a.cs"};
             if (!big)
-                c.parts = mp::packParts(c.names, {uint64_t(8700) << 20, uint64_t(2250) << 20}, true, c.bytes);
+                c.parts = mp::packParts(c.names, {uint64_t(8700) << 20, uint64_t(2250) << 20}, c.bytes);
             else
-                c.parts = mp::packParts(c.names, {700u << 20, 2300u << 20, uint64_t(11180) << 20, 1 << 20, 1 << 20, 1 << 20, 1 << 20}, true, c.bytes);
+                c.parts = mp::packParts(c.names, {700u << 20, 2300u << 20, uint64_t(11180) << 20, 1 << 20, 1 << 20, 1 << 20, 1 << 20}, c.bytes);
             if (recognise && r)
                 classifyChosen(c, r);
             g.touched = key;
@@ -1175,9 +1237,11 @@ namespace screens::modpacks
         };
         {
             // the search box and, beside it, "Refresh catalogue" (the last press's answer goes under them)
-            const float h = px(theme::tap(44)), sw = cardW - h - px(8);
+            // (a game without a website has its list built in: no button)
+            const bool refresh = core::kGame.catalogueUrl != nullptr;
+            const float h = px(theme::tap(44)), sw = refresh ? cardW - h - px(8) : cardW;
             ui::textField("#cat-search", {x, y, sw, h}, g.search, tr("Search"), 80);
-            if (ui::iconButton("#cat-refresh", theme::icon::kRefresh, {x + sw + px(8), y, h, h}, tr("Refresh catalogue"), !app.catalogueRefreshing(), px(18)))
+            if (refresh && ui::iconButton("#cat-refresh", theme::icon::kRefresh, {x + sw + px(8), y, h, h}, tr("Refresh catalogue"), !app.catalogueRefreshing(), px(18)))
                 app.refreshCatalogue();
             y += h + px(10);
             if (!app.catalogueStatus.empty())

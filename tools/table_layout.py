@@ -68,7 +68,7 @@ def default_options(root=ROOT):
 def write_standard(folder, root=ROOT):
     """`folder`/relocate_tables.json as a default recompile writes it."""
     os.makedirs(folder, exist_ok=True)
-    cmd = [sys.executable, os.path.join(root, "tools", "relocate_tables.py"), "stamp", folder] + default_options(root)
+    cmd = [sys.executable, "-I", "-X", "utf8", os.path.join(root, "tools", "relocate_tables.py"), "stamp", folder] + default_options(root)
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0 or not os.path.isfile(os.path.join(folder, STAMP)):
         raise LayoutError("tools/relocate_tables.py stamp failed: " + (r.stderr or r.stdout).strip()[-400:])
@@ -165,7 +165,7 @@ def known_trees():
     """The CMake trees of the app in this checkout's build folder."""
     import glob
     out = []
-    for pattern in ("android/cxx", "android/cxx-runtime*", "android/cxx-pack*", "ios/device*", "ios/sim*", "release"):
+    for pattern in ("android/cxx", "android/cxx-runtime*", "android/cxx-pack*", "ios/runtime/*", "release"):
         for tree in sorted(glob.glob(os.path.join(ROOT, "build", *pattern.split("/")))):
             if os.path.isfile(os.path.join(tree, "compile_commands.json")):
                 out.append(tree)

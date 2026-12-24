@@ -133,6 +133,14 @@ namespace touch
         return i >= 0 && i < static_cast<int>(sizeof names / sizeof *names) ? names[i] : "";
     }
 
+    const std::string &ControlSpec::iconIn(int context) const
+    {
+        if (context >= 0 && context < static_cast<int>(contextIcons.size()) && !contextIcons[context].empty())
+            return contextIcons[context];
+        const std::string &name = labelIn(context);
+        return icon.empty() || &name != &label ? name : icon; // a context's own label comes before the control's icon
+    }
+
     const std::string &ControlSpec::labelIn(int context) const
     {
         if (context >= 0 && context < static_cast<int>(contextLabels.size()) && !contextLabels[context].empty())
@@ -299,6 +307,7 @@ namespace touch
                                : a == "settings_menu" ? TopAction::SettingsMenu
                                : a == "trainer"       ? TopAction::Trainer
                                : a == "edit_layout"   ? TopAction::EditLayout
+                               : a == "multiplayer"   ? TopAction::Multiplayer
                                                       : TopAction::None;
                     if (!a.empty() && s.action == TopAction::None)
                         return error = "top_row button \"" + s.id + "\": unknown action \"" + a + "\"", false;
@@ -318,7 +327,7 @@ namespace touch
             ControlSpec c;
             c.id = k.string("id");
             const std::string where = "control \"" + c.id + "\"";
-            if (!onlyKeys(k, {"id", "shape", "size", "buttons", "when", "side", "group", "label", "labels", "latch", "symbol",
+            if (!onlyKeys(k, {"id", "shape", "size", "buttons", "when", "side", "group", "label", "labels", "icon", "icons", "weapon", "latch", "symbol",
                               "half", "arrow", "accent", "cluster", "x", "y", "modern"},
                           where, error))
                 return false;
@@ -366,17 +375,24 @@ namespace touch
             if (c.group < 0)
                 return error = where + ": unknown group \"" + k.string("group") + "\"", false;
             c.label = k.string("label");
-            c.contextLabels.assign(contexts.size(), "");
-            if (const json::Value *ls = k.find("labels"))
+            c.icon = k.string("icon");
+            c.weapon = k.boolean("weapon", false);
+            for (const auto &[key, perContext] : {std::pair{"labels", &c.contextLabels}, std::pair{"icons", &c.contextIcons}})
+            {
+                perContext->assign(contexts.size(), "");
+                const json::Value *ls = k.find(key);
+                if (!ls)
+                    continue;
                 for (const auto &kv : ls->obj)
                 {
                     const uint32_t m = contextMask(kv.first);
                     if (!m)
-                        return error = where + ": labels for unknown context \"" + kv.first + "\"", false;
+                        return error = where + ": " + key + " for unknown context \"" + kv.first + "\"", false;
                     for (size_t ci = 0; ci < contexts.size(); ++ci)
                         if (m >> ci & 1u)
-                            c.contextLabels[ci] = kv.second.str;
+                            (*perContext)[ci] = kv.second.str;
                 }
+            }
             c.latch = k.boolean("latch", false);
             c.symbol = k.boolean("symbol", false);
             c.half = k.boolean("half", false);
@@ -555,10 +571,11 @@ namespace touch
         topsOff.assign(s.top.size(), false);
         for (size_t i = 0; i < off.size(); ++i)
             off[i] = edits.controls[i].off;
-        const auto noButton = [&](size_t i) { return sc.noTrainer && s.top[i].action == TopAction::Trainer; };
-        size_t nTop = 0, at = 0;
+        const auto guest = [&](size_t i) { return s.top[i].action == TopAction::Multiplayer; }; // comes and goes while somebody plays
+        const auto noButton = [&](size_t i) { return (sc.noTrainer && s.top[i].action == TopAction::Trainer) || (sc.noMultiplayer && guest(i)); };
+        size_t nTop = 0, at = 0; // the row is centred without the guest
         for (size_t i = 0; i < tops.size(); ++i)
-            nTop += !noButton(i);
+            nTop += !noButton(i) && !guest(i);
         const bool foldDown = sc.hasFold() && sc.foldB - sc.foldT > sc.foldR - sc.foldL && sc.foldL < w / 2.0f && sc.foldR > w / 2.0f;
         for (size_t i = 0; i < tops.size(); ++i)
         {

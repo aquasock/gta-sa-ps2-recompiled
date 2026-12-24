@@ -76,6 +76,15 @@ sa.ini
 /GTASALauncher
 /GTASALauncher.app
 /GTASALauncher.exe
+/BullyLauncher
+/BullyLauncher.app
+/BullyLauncher.exe
+/GTAStoriesLauncher
+/GTAStoriesLauncher.app
+/GTAStoriesLauncher.exe
+# the build folder chosen for a game (Setup > Folder)
+/games/bully/.bully-build-dir
+/games/stories/.vcs-build-dir
 
 # screenshots and performance logs written next to the binary or in the working directory, local mods, editor / OS litter
 screenshots/
@@ -89,13 +98,15 @@ perf_*.csv
 
 # release artifacts and the offline sources tools/deps.py fetch writes
 /deps/
-# what a macOS / Linux package carries (tools/package_bundle.py)
+# what a package carries (tools/package_bundle.py)
 /bundled/
+/python/
 # [sa] the NVIDIA Streamline SDK (tools/deps.py streamline): never in git
 /deps-nvidia/
 *.dmg
 *.pkg
 *.sapack
+*.bullypack
 *.ipa
 *.xcarchive
 *.dmg.sha256

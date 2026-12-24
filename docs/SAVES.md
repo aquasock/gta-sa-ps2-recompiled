@@ -8,11 +8,15 @@ whole card. It is one C++ implementation (`launcher/model/saves_native.cpp`), so
 
 | Platform | The card (`mc0/BASLUS-20946GTA50000/`) is in |
 |---|---|
-| macOS | `~/Library/Application Support/GTASARecomp/SA/` (or `data/` of the data home, `docs/LAUNCHER.md` "The data home") |
+| macOS | `~/Library/Application Support/GTASARecomp/SA/` |
 | Windows | `%LOCALAPPDATA%\GTASARecomp\SA\` |
 | Linux | `$XDG_DATA_HOME/GTASARecomp/SA/` (`~/.local/share/...`) |
 | Android | the app's private `files/userdata/` |
 | iPhone / iPad | `Library/Application Support/GTASARecomp/SA/` in the app's container |
+
+On a computer set up from a release download, the card is in `data/` of the data home instead: `~/Library/Application Support/GTASARecompiled/data/`,
+`%LOCALAPPDATA%\GTASARecompiled\data\` or `~/.local/share/gta-sa-recompiled/data/` ([The data home](LAUNCHER.md#the-data-home)). The folders in
+the table are for a git clone and for older setups.
 
 Multiplayer's free roam ([MULTIPLAYER.md](MULTIPLAYER.md#free-roam)) has a card of its own beside it, `mc0_freeroam/`, with the same folder in it. Single
 player never reads it, and free roam never reads `mc0/`. A backup holds both; the launcher's list, import and export are for `mc0/` only.
@@ -20,6 +24,8 @@ player never reads it, and free roam never reads `mc0/`. A backup holds both; th
 `SA_DATA_DIR` moves it. Backups are `backups/saves-<date>.zip` next to `mc0/`.
 
 ## Quick saves and autosaves
+
+(Bully has the same, with the same keys and page: [Bully's SAVES.md](https://github.com/batinium/bully-ps2-recompiled/blob/main/games/bully/docs/SAVES.md).)
 
 Beside your eight saves the game keeps files of its own in `mc0/quicksaves/`: the three newest **quick saves** (F6, Select + L3 on a pad, or
 F2 > Saves) and the three newest **autosaves** (every 10 minutes of play and after a mission you finish; Gameplay > Saving). They never use or
@@ -123,7 +129,7 @@ game runs (it keeps the card open).
 ## Time played
 
 The game adds the time it runs (a phone's game in the background does not count) to `playtime.json` beside the memory cards, about twice a
-minute (`src/game/sa_playtime.cpp`, `src/util/playtime.h`). The launcher shows it on Home and on the Saves page. *Export my saves (zip)*
+minute (`src/core/session/play_time.cpp`, `src/util/playtime.h`). The launcher shows it on Home and on the Saves page. *Export my saves (zip)*
 takes it along; an import keeps the larger of the two times. Hidden test runs do not count (`SA_PLAYTIME=1`: they do). Each save
 still has the game's own playing time in its statistics.
 

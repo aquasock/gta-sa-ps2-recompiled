@@ -13,7 +13,7 @@
 #include "game/sa_controls.h"
 #include "game/sa_mapmods.h"
 #include "game/sa_mods.h"
-#include "game/sa_hook.h"
+#include "core/guest/hook.h"
 #include "game/sa_net_boom.h"
 #include "game/sa_net_crowd.h"
 #include "game/sa_net_legs.h"
@@ -33,14 +33,14 @@
 #include "game/sa_wideids.h"
 #include "net/finder.h"
 #include "net/invite.h"
-#include "ui/ask_card.h"
+#include "game/sa_ask_card.h"
 #include "net/meet_address.h"
 #include "render/presenter.h"
 #include "runtime/gs/gs_hw.h"
 #include "runtime/ps2_control.h"
 #include "settings/settings.h"
 #include "ui/gametext.h"
-#include "ui/multiplayer_page.h"
+#include "game/sa_multiplayer_page.h"
 #include "ui/theme.h"
 #include "util/clock.h"
 #include "util/crc32.h"
@@ -2165,7 +2165,7 @@ namespace gtasa::net
         boom::install(runtime);
         radio::install(runtime);
         legs::install(runtime);
-        sa_hook::replace(runtime, n::kFnMarkTarget, &markTargetHook, g_markTarget, "net");
+        core::hook::replace(runtime, n::kFnMarkTarget, &markTargetHook, g_markTarget, "net");
         g_version = version;
         g_gameVersion = sa_util::crc32(reinterpret_cast<const uint8_t *>(version.data()), version.size());
         trainer::addFrameCallback(frame);
@@ -2268,6 +2268,8 @@ namespace gtasa::net
                     writeVec(t + n::kTracePos, s.pos);
         logChanges();
     }
+
+    bool sessionOn() { return g_on.load(std::memory_order_relaxed) || g_waiting.load(std::memory_order_relaxed); }
 
     void beforeSave()
     {
@@ -2831,6 +2833,15 @@ namespace gtasa::net
             g_teamColour[player] = rgb < 0 ? 0 : (rgb & ((1 << 24) - 1)) + 1;
     }
     bool connected() { return ownId() >= 0; }
+    bool withOthers()
+    {
+        if (connected())
+            return true;
+        if (!g_on.load(std::memory_order_relaxed))
+            return false;
+        std::lock_guard<std::mutex> lock(g_mutex);
+        return g_session && g_session->phase() == sa_net::Phase::Joining && g_session->lost();
+    }
     bool missionsHeld() { return g_missionLock; }
     int ownId()
     {

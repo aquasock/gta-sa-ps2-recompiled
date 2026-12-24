@@ -149,7 +149,7 @@ namespace screens
             const launcher::phone::DeviceState &d = launcher::phone::deviceState();
             if (!deviceBlocked())
             {
-                // a phone that passes but has a GPU of a known low-end class (sa_profile_pick.cpp): amber, only a heads-up;
+                // a phone that passes but has a GPU of a known low-end class (core/display/gpu_pick.cpp): amber, only a heads-up;
                 // the one run so far was a Mali-G52 at about 5 fps, so it says "probably"
                 if (d.slow)
                     callout(r, y, theme::kAmber, tr("The game may be very slow on this phone"),
@@ -223,7 +223,7 @@ namespace screens
             {
                 app.scanForDisc();
                 if (!app.disc.ok)
-                    toast(tr("No San Andreas .iso found yet."), theme::kAmber);
+                    toast(tr(core::openTitle().noDiscFound), theme::kAmber);
             }
         }
 
@@ -240,7 +240,7 @@ namespace screens
                        : launcher::caps().hasPackImport  ? trf("STEP {0} OF {1}", {"1", "2"})
                                                          : std::string(),
                        theme::kPink, tr("Your disc"),
-                       tr("Choose your own PS2 disc image of GTA: San Andreas (USA, v1.03)."));
+                       trf("Choose your own PS2 disc image of {0} (USA, {1}).", {core::openTitle().discName, core::openTitle().version}));
 
             // the drop zone: it answers while a file is dragged over the window
             const bool ok = app.discChecked && app.disc.ok;
@@ -283,7 +283,7 @@ namespace screens
             else if (app.discChecked)
             {
                 const std::string &code = app.disc.code;
-                const std::string tag = tr(ok ? TR_NOOP("VERIFIED") : code == "not_found" ? TR_NOOP("NOT FOUND") : code == "not_iso" ? TR_NOOP("NOT AN ISO")
+                const std::string tag = tr(ok ? TR_NOOP("VERIFIED") : code == "not_found" ? TR_NOOP("NOT FOUND") : code == "not_iso" ? TR_NOOP("NOT A DISC IMAGE")
                                   : code == "elf_only"                 ? TR_NOOP("ELF ONLY")
                                   : code == "truncated"                ? TR_NOOP("CUT OFF")
                                                                        : TR_NOOP("NOT SUPPORTED"));
@@ -303,7 +303,7 @@ namespace screens
             }
             else
             {
-                ui::label(kFontSemibold, px(17), {tx, box.y + px(36), tw, px(26)}, theme::kText, tr("Drop your .iso here"));
+                ui::label(kFontSemibold, px(17), {tx, box.y + px(36), tw, px(26)}, theme::kText, tr("Drop your .iso or .chd here"));
                 ui::label(kFontBody, px(theme::bodyText()), {tx, box.y + px(66), tw, px(22)}, theme::kDim,
                           launcher::os::kWindows && launcher::caps().hasDiscInstall ? tr("Or click to choose it, or copy it from a DVD.")
                                                                                     : tr("Or click to choose it."));
@@ -395,9 +395,11 @@ namespace screens
             const std::string code = c["code"].str();
             const bool ready = app.doctorDone && !app.doctorFailed();
             const bool needCompiler = ready && !c["ok"].boolean() && !cached;
+            // a Linux system the tools have no package list for: they say what to install, there is no command to run
+            const std::string advice = c["advice"].str();
             if (footerPass)
             {
-                if (needCompiler)
+                if (needCompiler && advice.empty())
                 {
                     const char *label = launcher::os::kMac        ? TR_NOOP("Install the Command Line Tools")
                                         : !launcher::os::kWindows ? TR_NOOP("Install packages")
@@ -415,7 +417,7 @@ namespace screens
                     else if (code != "no_clang" && code != "old_clang")
                         ui::label(kFontBody, px(theme::smallText()), core::cutRight(footer, px(84)), theme::kFaint, tr("about 6 GB"), ui::Align::Right);
                 }
-                else if (footerButton(footer, tr("Next"), ButtonStyle::Primary, theme::icon::kChevronRight, ready && !cpuUnsupported(app) && !cached))
+                else if (!needCompiler && footerButton(footer, tr("Next"), ButtonStyle::Primary, theme::icon::kChevronRight, ready && !cpuUnsupported(app) && !cached))
                     shell.pinnedStep = kStepGame;
                 if (footerButton(footer, app.doctorRunning ? tr("Checking...") : tr("Check again"), ButtonStyle::Ghost, theme::icon::kRefresh, !app.doctorRunning, false))
                     app.refresh();
@@ -444,6 +446,8 @@ namespace screens
                 callout(body, y, theme::kAmber, tr(launcher::errorHelp(code).title),
                         trf("{0}. Open Apple's installer below, then check again.",
                             {c["message"].str()}));
+            else if (needCompiler && !advice.empty())
+                callout(body, y, theme::kAmber, tr(launcher::errorHelp(code).title), c["message"].str() + ". " + advice);
             else if (needCompiler)
                 callout(body, y, theme::kAmber, tr(launcher::errorHelp(code).title),
                         trf("{0}. Install them below; you'll be asked for your password. Command: {1}", {c["message"].str(), c["command"].str()}));
@@ -460,13 +464,6 @@ namespace screens
                      d["python"]["version"].str() + (d["python"]["bundled"].boolean() ? "  (" + tr("bundled") + ")" : "  (" + app.pythonText + ")"));
             checkRow(body, y, "#memory", status(d["memory"]["ok"].boolean(), false), tr("Memory"), d["memory"]["message"].str());
             y += px(12);
-            if (!dl["ok"].boolean() && !cached && launcher::os::kWindows) // Linux: git is one of the packages
-            {
-                const std::string gitL = tr("Get Git");
-                if (ui::button(gitL, {body.x, y, ui::buttonWidth(gitL, theme::icon::kOpen), px(38)}, ButtonStyle::Secondary, theme::icon::kOpen))
-                    launcher::openUrl("https://git-scm.com/download/win");
-                y += px(50);
-            }
             {
                 const std::string manual = tr("Downloads blocked? Install manually");
                 if (ui::button(manual, {body.x, y, std::min(body.w, ui::buttonWidth(manual, theme::icon::kDownload)), px(theme::tap(38))}, ButtonStyle::Ghost, theme::icon::kDownload))
@@ -495,7 +492,7 @@ namespace screens
             float y = body.y;
             y = header({body.x, y, body.w, 0}, trf("STEP {0} OF {1}", {"4", "4"}), theme::kPink, tr("Build the game"),
                        trf("Your disc's code is compiled into {0}.",
-                           {app.homeMode() ? (app.gameBuild() / app.gameExe()).string() : std::string(launcher::os::kBuildGame)}));
+                           {app.homeMode() ? (app.gameBuild() / app.gameExe()).string() : launcher::os::buildGame()}));
             if (!app.doctorDone)
             {
                 checking(body, y);
@@ -517,7 +514,11 @@ namespace screens
                     stepNote(body, y, trf("The game has to be built once more: {0}.", {launcher::fixes::lacking(have, want)}), theme::kAmber);
                 for (size_t i = 0; i < b["reasons"].size(); ++i)
                     stepNote(body, y, "\xE2\x80\xA2  " + b["reasons"][i].str());
-                stepNote(body, y, tr("Updating takes a few minutes: only what changed is rebuilt."), theme::kText);
+                std::error_code ec;
+                if (std::filesystem::exists(app.gameBuild() / "release" / "build.ninja", ec))
+                    stepNote(body, y, tr("Updating takes a few minutes: only what changed is rebuilt."), theme::kText);
+                else // "Delete build files" (model/build_clean.h)
+                    stepNote(body, y, tr("The build files were deleted, so everything is built again. That can take 10 to 30 minutes or more."), theme::kText);
             }
             else
                 stepNote(body, y, tr("The first build takes longest. A stopped build resumes."), theme::kText);
@@ -599,6 +600,12 @@ namespace screens
         {
             if (buildDemo())
                 return demoBuild(shell.options.demo.substr(6));
+            if (static int shown = core::g_titleShown; std::exchange(shown, core::g_titleShown) != core::g_titleShown)
+            {
+                g_build = {}; // each title has its own build
+                g_buildRead = -1;
+                g_buildView = false;
+            }
             if (pb::control() && (g_buildRead < 0 || buildClock() - g_buildRead > 0.5))
             {
                 g_build = pb::buildState(pb::control()->root(), pb::control()->running());
@@ -611,17 +618,32 @@ namespace screens
         const char *const kStageNames[pb::kStages] = {TR_NOOP("Build tools"), TR_NOOP("Your disc"), TR_NOOP("Translate the game"),
                                                       TR_NOOP("Compile"), TR_NOOP("Make the pack")};
 
+        // the service builds another title's pack now: that title's name, else ""
+        std::string otherBuild()
+        {
+            if (!core::kSeveralTitles || !pb::control())
+                return {};
+            const std::string id = pb::otherRunning(pb::control()->root(), pb::control()->running());
+            const core::Title *t = core::titleById(id);
+            return t ? t->title : id;
+        }
+
         void startBuild(const App &app)
         {
-            if (!pb::control())
+            if (!pb::control() || !otherBuild().empty())
                 return;
-            // disc, title, done, failed; then the notification's line while the phone is hot and the stage names (the app
-            // shows the stage and its percent: android/app/src/main/java/io/github/batinium/sarecomp/BuildService.java)
-            std::string request = launcher::pathText(app.iso) + "\n" + tr("Building the game pack") + "\n" +
-                                  tr("Game pack built. Open the app.") + "\n" + tr("Game pack build stopped") + "\n" +
+            const std::filesystem::path root = pb::control()->root();
+            pb::markCurrent(root);
+            // an app with several games says in the notification which one it is
+            const std::string whose = core::kSeveralTitles ? std::string(core::openTitle().title) + ": " : std::string();
+            // disc, title, done, failed, the notification's lines while it waits, the build's folder in the app's files, then the stage
+            // names (the app shows the stage and its percent: android/app/src/main/java/io/github/batinium/sarecomp/BuildService.java)
+            std::string request = launcher::pathText(app.iso) + "\n" + whose + tr("Building the game pack") + "\n" +
+                                  whose + tr("Game pack built. Open the app.") + "\n" + whose + tr("Game pack build stopped") + "\n" +
                                   tr("Paused: the phone is hot. It goes on by itself once it cools.") + "\n" +
                                   tr("Android's time limit for background work was reached. Open the app and press Continue.") + "\n" +
-                                  tr("Paused by you. Nothing is lost.");
+                                  tr("Paused by you. Nothing is lost.") + "\n" +
+                                  launcher::pathText(root.lexically_relative(pb::sharedFolder(root).parent_path()));
             for (const char *name : kStageNames)
                 request += "\n" + tr(name);
             pb::control()->start(request);
@@ -804,7 +826,7 @@ namespace screens
                     }
                 }
                 else if (footerButton(footer, again ? tr("Continue") : deviceBlocked() ? tr("Build anyway") : s.tools || toolsCarried() ? tr("Start building") : tr("Download and build"),
-                                      ButtonStyle::Primary, theme::icon::kDownload, app.disc.ok))
+                                      ButtonStyle::Primary, theme::icon::kDownload, app.disc.ok && otherBuild().empty()))
                     startBuild(app);
                 // a pack made on a computer: the same picker as the pack step (the pick lands there, see choosePack)
                 if (!running && footerButton(footer, tr("Choose the pack"), ButtonStyle::Secondary, theme::icon::kOpenFile))
@@ -815,6 +837,11 @@ namespace screens
             }
             float y = header({body.x, body.y, body.w, 0}, trf("STEP {0} OF {1}", {"2", "2"}), theme::kPink, tr("Build on this phone"),
                              running || again ? std::string() : tr("Your disc stays on the phone. About 15 minutes on the fastest phones, an hour or more on older ones: keep the charger in."));
+            if (const std::string other = otherBuild(); !other.empty())
+            {
+                ui::wakeAt(ui::state.wall + 2.0); // the button comes back when that build ends
+                stepNote(body, y, trf("The pack for {0} is being built now. This one can start after it.", {other}), theme::kAmber);
+            }
             if (running || again)
             {
                 if (running)
@@ -1252,9 +1279,10 @@ namespace screens
         if (static bool looked = false; !std::exchange(looked, true)) // once a start: the kept build files go before the phone is full
         {
             std::error_code ec;
-            const fs::space_info space = fs::space(pb::control()->root(), ec);
-            if (!ec)
-                pb::dropKeptWhenShort(pb::control()->root(), space.available);
+            const fs::space_info space = fs::space(launcher::knownFolder(launcher::Folder::LocalAppData), ec); // the build's folder may not be there yet
+            for (const core::Title &t : core::kTitles)
+                if (const fs::path root = pb::control()->root(); !ec)
+                    pb::dropKeptWhenShort(core::kSeveralTitles ? pb::sharedFolder(root) / t.id : root, space.available);
         }
         if (buildStatus().state != "done" || shell.pending)
             return;
@@ -1331,7 +1359,7 @@ namespace screens
         shell.pending = [importPicked] {
             fs::path picked;
             if (platform::openFileDialog(picked, tr("Choose the game pack").c_str(),
-                                         {{tr("Game pack (*.sapack)").c_str(), "*.sapack"}, {tr("All files").c_str(), "*"}}))
+                                         {{trf("Game pack (*{0})", {launcher::pack::fileEnding()}).c_str(), ("*" + launcher::pack::fileEnding()).c_str()}, {tr("All files").c_str(), "*"}}))
                 importPicked(picked);
         };
     }

@@ -1,4 +1,5 @@
 // [sa] New models from mods: see sa_newids.h and docs/MODS_IDS.md.
+#include "game/sa_ramview.h"
 #include "game/sa_wideids.h" // [sa] wide ids: the model-info table's address
 #include "game/sa_addr.h" // [sa] game addresses (cleanup F1: the named constants of this file)
 #include "util/bytes.h" // sa_util::le16 / le32
@@ -6,9 +7,9 @@
 #include "game/sa_newids.h"
 #include "game/sa_drawdist.h"
 #include "game/sa_diag.h" // [sa] plugin health (docs/REPORTING.md)
-#include "game/sa_hook.h"
+#include "core/guest/hook.h"
 
-#include "game/game_functions.h"
+#include "core/guest/game_function.h"
 #include "game/sa_mapmods.h"
 #include "game/sa_mods.h"
 #include "game/sa_trainer.h"
@@ -22,6 +23,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <unordered_map>
 
@@ -43,7 +45,7 @@ namespace gtasa::newids
         constexpr uint32_t kObjectDatCapacity = ::gtasa::wideids::kObjectDatCapacity;
         constexpr uint32_t kStreamingInfo = ::gtasa::wideids::kStreamingInfo; // CStreamingInfo[]: 12 bytes, +6 flags (low 3 bits: load state), +7 archive, +8 size << 20 | sector
 
-        uint8_t *g_ram = nullptr;
+        gtasa::RamPtr g_ram; // game/sa_ramview.h
         std::atomic<int> g_extraAsked{0}, g_extraMade{0};
         std::mutex g_mutex;
         std::vector<NewModel> g_models;
@@ -97,6 +99,60 @@ namespace gtasa::newids
             if constexpr (kImageCapacity > 8u)
                 std::memset(rdram + kImageTable + 0x24u * 8u, 0, 0x24u * (kImageCapacity - 8u));
             ps2GameFunction<kFnInitImageList>(rdram, ctx, runtime);
+        }
+
+        // [sa] Animation files of mods (sa_newids.h): their blocks' own tables, and the game's own count kept in its range
+        std::map<std::string, uint32_t> g_animBlocks; // lower-case name -> animations; set before the game runs
+        PS2_GUEST_CC void registerAnimBlockHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            uint32_t count = 0;
+            if (ctx->pc == kFnRegisterAnimBlock && !g_animBlocks.empty())
+            {
+                std::string name;
+                for (uint32_t a = GPR_U32(ctx, 4) & PS2_RAM_MASK; a < PS2_RAM_SIZE && rdram[a] && name.size() < 24; ++a)
+                    name.push_back(static_cast<char>(std::tolower(rdram[a])));
+                if (const auto it = g_animBlocks.find(name); it != g_animBlocks.end())
+                    count = it->second;
+            }
+            if (!count)
+            {
+                ps2GameFunction<kFnRegisterAnimBlock>(rdram, ctx, runtime);
+                return;
+            }
+            core::hook::CheckpointDefer defer(&runtime->eeScheduler());
+            ps2GameFunction<kFnRegisterAnimBlock>(rdram, ctx, runtime);
+            const uint32_t index = GPR_U32(ctx, 2);
+            uint8_t *block = rdram + kAnimBlocks + kAnimBlockBytes * index;
+            if (index >= 180u || le32(block + kAnimBlockCount) != 0u)
+                return;
+            const uint32_t bytes = count * kAnimBytes;
+            const R5900Context saved = *ctx;
+            SET_GPR_U32(ctx, 4, bytes + kAnimBytes);
+            ps2GameFunction<kFnOperatorNew>(rdram, ctx, runtime);
+            uint32_t at = GPR_U32(ctx, 2) & PS2_RAM_MASK;
+            *ctx = saved;
+            if (!at || at < kAnimTable || at + bytes + kAnimBytes > PS2_RAM_SIZE)
+            {
+                std::fprintf(stderr, "[sa-newids] no memory for the list of %u animations\n", count);
+                return;
+            }
+            at += (kAnimBytes - (at - kAnimTable) % kAnimBytes) % kAnimBytes; // a whole number of entries after the game's table
+            std::memset(rdram + at, 0, bytes);
+            wr32(block + kAnimBlockFirst, (at - kAnimTable) / kAnimBytes);
+            wr32(block + kAnimBlockCount, count);
+            std::fprintf(stderr, "[sa-newids] animation block %u: %u animations of a mod\n", index, count);
+        }
+        PS2_GUEST_CC void loadAnimFileHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            static uint32_t last = 0;
+            if (ctx->pc == kFnLoadAnimFile)
+            {
+                if (const uint32_t n = le32(rdram + kAnimCount); n <= kAnimTableSize)
+                    last = n;
+                else // a mod's block was the last one read: its place is outside the table
+                    wr32(rdram + kAnimCount, last);
+            }
+            ps2GameFunction<kFnLoadAnimFile>(rdram, ctx, runtime);
         }
 
         // [sa] CStreaming::ms_pedsLoaded (0x7FE6B0..0x7FE6D0, 8 x int32_t: the loaded PEDESTRIAN models) relocated & expanded to 64 slots.
@@ -218,6 +274,18 @@ namespace gtasa::newids
             }
             SET_GPR_S32(ctx, 4, static_cast<int32_t>(kTable));
             ps2GameFunction<kFnPedListSwap>(rdram, ctx, runtime);
+        }
+
+        // Code translated before 20 Dec 2026 takes and drops its references on the hand models of the gang signs (394..397, 0x3FE8E0 and 0x3FE540)
+        // through the game's old model table, which is empty here: the models were never held, left when memory ran low, and a ped's
+        // hand was then made from no model at all, writing over the heap block behind its skeleton (the game stood still later, in the
+        // heap). tools/relocate_tables.py finds those reads now; a phone's game pack made before that gets the four words in the old
+        // place, which nothing else reads. SA_HANDMODEL_GUARD=0: off.
+        PS2_GUEST_CC void handSignalControlHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            std::memcpy(rdram + wideids::kOriginalModelInfoPtrs + 4u * wideids::kHandModelFirst,
+                        rdram + wideids::kModelInfoPtrs + 4u * wideids::kHandModelFirst, 4u * wideids::kHandModelCount);
+            ps2GameFunction<kFnHandSignalControl>(rdram, ctx, runtime);
         }
 
         // CStreaming::AddImageToList(name, notPlayerImg) 0x2BFB20: the archive's start sector comes from the game's own file table
@@ -357,7 +425,7 @@ namespace gtasa::newids
             // inside that function, and addAtomicModelHook sent the game there a second time: its frame was taken off the stack twice, the
             // object lines went on with a wrong stack and the main thread ended in gta.dat (some starts with a map mod: the game hung
             // on the full loading bar)
-            sa_hook::CheckpointDefer defer(&runtime->eeScheduler());
+            core::hook::CheckpointDefer defer(&runtime->eeScheduler());
             const int count = static_cast<int>(le32(rdram + s.countAddr));
             if (count < s.staticCap)
             {
@@ -433,7 +501,7 @@ namespace gtasa::newids
         // 0x290420 as the loader does it): the loader then fills it.
         PS2_GUEST_CC void addAtomicModelHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            sa_hook::CheckpointDefer defer(&runtime->eeScheduler()); // as in addExtraModelCore
+            core::hook::CheckpointDefer defer(&runtime->eeScheduler()); // as in addExtraModelCore
             const uint32_t id = GPR_U32(ctx, 4) & 0xFFFFu, ra = GPR_U32(ctx, 31);
             addExtraModelCore<kFnAddAtomicModel>(g_atomStore, atomExtraMax(), rdram, ctx, runtime);
             const uint32_t mi = GPR_U32(ctx, 2);
@@ -732,32 +800,6 @@ namespace gtasa::newids
         return on;
     }
 
-    bool readImgDirectory(const std::vector<uint8_t> &img, std::vector<ImgItem> &out)
-    {
-        out.clear();
-        if (img.size() < 8 || std::memcmp(img.data(), "VER2", 4) != 0)
-            return false;
-        const uint32_t n = le32(&img[4]);
-        if (n == 0 || n > 100000 || 8ull + 32ull * n > img.size())
-            return false;
-        for (uint32_t i = 0; i < n; ++i)
-        {
-            const uint8_t *r = &img[8 + 32 * size_t(i)];
-            ImgItem it;
-            it.offset = le32(r);
-            it.sectors = uint32_t(r[4]) | uint32_t(r[5]) << 8;
-            if (it.sectors == 0) // the PC's second size field (archive size) when the streaming size is 0
-                it.sectors = uint32_t(r[6]) | uint32_t(r[7]) << 8;
-            char name[25] = {};
-            std::memcpy(name, r + 8, 24);
-            it.name = name;
-            if (it.name.empty() || static_cast<uint64_t>(it.offset + it.sectors) * kSector > img.size() + kSector)
-                continue;
-            out.push_back(it);
-        }
-        return true;
-    }
-
     std::vector<uint8_t> buildImg(const std::vector<BuildItem> &items)
     {
         const uint32_t dirSectors = static_cast<uint32_t>((8 + 32 * items.size() + kSector - 1) / kSector);
@@ -868,6 +910,13 @@ namespace gtasa::newids
         return g_models;
     }
 
+    bool animBlocksEnabled()
+    {
+        static const bool on = enabled() && sa_env::defaultOn("SA_NEWANIMS");
+        return on;
+    }
+    void setAnimBlocks(const std::map<std::string, uint32_t> &blocks) { g_animBlocks = blocks; }
+
     std::string virtualPedName(int id)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -886,6 +935,11 @@ namespace gtasa::newids
             runtime.replaceFunction(kFnDirectoryCtor, &directoryCtorHook);
             runtime.replaceFunction(kFnInitImageList, &initImageListHook);
             runtime.replaceFunction(kFnAddImageToList, &addImageHook);
+            if (animBlocksEnabled())
+            {
+                runtime.replaceFunction(kFnRegisterAnimBlock, &registerAnimBlockHook);
+                runtime.replaceFunction(kFnLoadAnimFile, &loadAnimFileHook);
+            }
             if (mapmods::objectsEnabled()) // [sa] new objects
             {
                 runtime.replaceFunction(kFnAddAtomicModel, &addAtomicModelHook);
@@ -913,6 +967,8 @@ namespace gtasa::newids
             if (pedsOn())
                 runtime.replaceFunction(kFnAddPedModel, &addPedModelHook);
             runtime.replaceFunction(kFnVehModelInfoCtor, &vehModelInfoCtorHook);
+            if (wideids::kModelInfoPtrs != wideids::kOriginalModelInfoPtrs && sa_env::defaultOn("SA_HANDMODEL_GUARD"))
+                runtime.replaceFunction(kFnHandSignalControl, &handSignalControlHook);
             if constexpr (wideids::kLoadedVehCapacity > 8u)
             {
                 initLoadedVehTail(g_ram);

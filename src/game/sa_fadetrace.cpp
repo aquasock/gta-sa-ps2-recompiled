@@ -24,7 +24,7 @@
 #include "game/sa_fadetrace.h"
 #include "game/sa_addr.h"
 #include "game/sa_guest.h"
-#include "game/sa_hook.h"
+#include "core/guest/hook.h"
 #include "game/sa_wideids.h"
 #include "util/env.h"
 
@@ -682,17 +682,17 @@ namespace gtasa::fadetrace
         g_t0 = std::chrono::steady_clock::now();
         std::fprintf(stderr, "[fadetrace] writing %s\n", path);
         bool ok = true;
-        ok &= sa_hook::replace(runtime, ::gtasa::addr::kFnCameraProcess, &fadeCameraProcessHook, g_origCam, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnRequestModel, &fadeRequestModelHook, g_origReq, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnRemoveModel, &fadeRemoveModelHook, g_origRem, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnLoadScene, &loadSceneHook, g_origLoadScene, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnRemoveBuildingsNotInArea, &removeBuildingsHook, g_origRemBld, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnMakeSpaceFor, &fadeMakeSpaceHook, g_origMakeSpace, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnRemoveLeastUsed, &fadeRemoveLruHook, g_origRemLru, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnDeleteBehindCamera, &deleteBehindHook, g_origDelBehind, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnAlphaInsert, &fadeAlphaInsertHook, g_origAlphaIns, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnAlphaDraw, &fadeAlphaDrawHook, g_origAlphaDraw, "fadetrace", nullptr);
-        ok &= sa_hook::replace(runtime, kFnAddEntityToRenderList, &fadeAddEntHook, g_origAddEnt, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, ::gtasa::addr::kFnCameraProcess, &fadeCameraProcessHook, g_origCam, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnRequestModel, &fadeRequestModelHook, g_origReq, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnRemoveModel, &fadeRemoveModelHook, g_origRem, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnLoadScene, &loadSceneHook, g_origLoadScene, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnRemoveBuildingsNotInArea, &removeBuildingsHook, g_origRemBld, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnMakeSpaceFor, &fadeMakeSpaceHook, g_origMakeSpace, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnRemoveLeastUsed, &fadeRemoveLruHook, g_origRemLru, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnDeleteBehindCamera, &deleteBehindHook, g_origDelBehind, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnAlphaInsert, &fadeAlphaInsertHook, g_origAlphaIns, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnAlphaDraw, &fadeAlphaDrawHook, g_origAlphaDraw, "fadetrace", nullptr);
+        ok &= core::hook::replace(runtime, kFnAddEntityToRenderList, &fadeAddEntHook, g_origAddEnt, "fadetrace", nullptr);
         if (!ok)
             std::fprintf(stderr, "[fadetrace] some hooks failed\n");
         ps2control::addCommand("fadetrace", [](const std::string &, ps2control::Reply reply) {

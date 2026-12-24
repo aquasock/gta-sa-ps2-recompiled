@@ -8,7 +8,7 @@
 #include <functional>
 #include <string>
 
-#include "game/sa_profile_pick.h" // the one GPU classification (shared with the game), headless
+#include "core/display/gpu_pick.h" // the one GPU classification (shared with the game), headless
 
 namespace launcher::phone
 {
@@ -20,6 +20,8 @@ namespace launcher::phone
         std::function<void()> check;              // show the check's items (checks first when there is none yet)
         std::function<void()> driver;             // the GPU driver chooser (import, choose, delete)
         std::function<void()> problem;            // the last problem's report, to share
+        std::function<std::string()> storageLine; // where the mods are kept: "Phone (12 GB free)" / "SD card (...)" ("" = no such choice)
+        std::function<void()> storage;            // the chooser: Phone or SD card (the mods are copied, checked, then switched)
         std::function<std::string()> gpuName;     // the Vulkan name of the GPU the game would use ("" before the check has run)
         std::function<std::string()> blocker;     // when the level is 3: "why\nwhat to do", the check's own words for its first failure
     };
@@ -87,7 +89,7 @@ namespace launcher::phone
                     state.fix = text.substr(cut + 1);
             }
             else if ((state.level == 1 || state.level == 2) && device->gpuName)
-                state.slow = gtasa::profile::isKnownLowEndGpu(device->gpuName()); // the rule is C++ (sa_profile_pick.cpp), not Java
+                state.slow = core::profile::isKnownLowEndGpu(device->gpuName()); // the rule is C++ (core/display/gpu_pick.cpp), not Java
         }
         return state;
     }

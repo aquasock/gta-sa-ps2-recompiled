@@ -5,7 +5,7 @@ pack is a **recipe**: one small JSON file in [`launcher/data/mod_packs/`](../lau
 
 | Pack | Its page | Size on the disk | Memory (RAM) |
 |---|---|---|---|
-| RoSA Project Evolved: HD textures for the whole map | [MixMods](https://www.mixmods.com.br/2023/07/rosa-project-evolved-remaster-texturas-hd/) | 8 to 14 GB, depending on the version | 16 GB |
+| RoSA Project Evolved: HD textures for the whole map | [the author's Patreon](https://www.patreon.com/jessica_natalia/posts/rosa-september-169173678) (version 1.4, September 2026), or the older version on [MixMods](https://www.mixmods.com.br/2023/07/rosa-project-evolved-remaster-texturas-hd/) | 8 to 14 GB, depending on the version | 16 GB |
 | True Definitive Edition (20th Anniversary): cars, characters, weapons, menus, sounds, map fixes | [the author's page](https://gist.github.com/Lethality5001/07b3c2ab2e955db2e5dfeb1c9e7a91d6) (the link is under DOWNLOAD, far down) | 3 GB, with RoSA 14 GB | 8 GB, with RoSA 16 GB |
 
 Keep 1 GB of the disk free on top of that, and room for the download itself. With less memory the game keeps fewer HD textures at a
@@ -41,7 +41,7 @@ password, one part of several, a damaged download). You can always unpack it you
 - Phones and tablets: nobody has tried these packs there yet. Nothing stops you, but they need a lot of free space (the app copies
   the file before it unpacks it) and memory: the game can become slow or close by itself.
 - PC plug-ins (`.asi`, `.dll`, `.exe`, `.cleo`).
-- Urbanize shows nothing here, so it is installed but switched off. **Details** on the card lists every part.
+- Urbanize works by itself but was not tried with the rest of the big pack, so it is installed switched off. **Details** on the card lists every part.
 
 **Switch parts off, or remove it**
 
@@ -58,6 +58,7 @@ password, one part of several, a damaged download). You can always unpack it you
 | It can't be read | The download did not finish: download it again |
 | Can't open it | The line says why. Download it again, or unpack it yourself and choose the folder |
 | PARTLY for a part of RoSA (in the mods menu) | Normal: its textures are used, some of its models are not. Version 0.1.1 says NOT SUPPORTED and does not show RoSA's textures: update the game |
+| Roads and walls look blurry with HD textures | F2 > Graphics > Quality: set **Texture detail** to 8x or 16x, then raise **Render scale** (this one costs more speed) |
 | The game is slow with RoSA on | Switch RoSA off. It takes 10 GB of memory and more; a computer with a lot of memory gives it more |
 | The True Definitive Edition closes the game in a casino or a house, shows rocks over Las Venturas, or stops at the full loading bar | Faults of the game before it knew these parts of Proper Fixes; RoSA has no part in them, so switching it off does not help. Update the game |
 
@@ -103,13 +104,14 @@ A recipe is data. Any key that is not listed here is refused, as is code, markup
 | `authors` | a list of names |
 | `page` | the author's page, `https://` only, a plain host (no user name, no spaces), or `null` while it is not confirmed |
 | `page_is` | `author` (when it is left out) or `mod`: what the button calls that page |
+| `tag` | a short name (16 characters) shown in a chip on the card, such as `DYOM` (optional) |
 | `replaces` | names of mods that are the same thing from another pack: when this install brings one, theirs goes to `mods-removed` (optional) |
 | `page_note` | with a `page`: where the download is on it (optional). When `page` is `null`: what to search for |
 | `summary`, `credits` | what it is; who owns the parts (`null` when `authors` says it) |
 | `download_mb`, `unpacked_mb`, `min_memory_mb` | whole numbers, or `null` when not known. Never a guess. `unpacked_mb` is what is written here, without the parts that are a `choice` |
 | `recognise` | how to tell the file: `layout` (`game_folder`, `any`, or `single`: the file holds this mod and nothing else, in whatever folders), `folder_names` (lower-case; parts of the names of the folders inside `modloader/`; for `single` whole words in any folder or file name), `min_names` (how many must be found), `file_names` (lower-case; words in the downloaded file's name, for "Look in Downloads" and a second chance), `size_mb_min` / `size_mb_max` or `null`, `inside` (lower-case paths of files in the archive: all present is a sure match). Names inside the archive, never a hash alone: versions change |
 | `platforms` | `windows`, `macos`, `linux`, `android`, `ios`: `works`, `works_in_part`, `not_yet`, `untested` or `limited` (phones: the memory and space limit is shown instead of a promise) |
-| `parts` | one line each: `match` (a part's name, matched in the folder names; `null` for everything else), `main` (does the pack stand or fall with it), `status` (`works`, `partly`, `not_yet`, `untested`), `leave_off` (installed but switched off at first), `priority` (0 to 100, load order), `note` (one short sentence about what is missing, or `null`: the page lists such parts by name under their status), `choice` (`true`: a part of many gigabytes the player can leave out on the page; needs `unpacked_mb`, what it takes on the disk; `memory_mb` is the memory a computer should have for it). A choice starts on where there is room for it, else off |
+| `parts` | one line each: `match` (a part's name, matched in the folder names; `null` for everything else), `main` (does the pack stand or fall with it), `status` (`works`, `partly`, `not_yet`, `untested`), `leave_off` (installed but switched off at first), `priority` (0 to 100, load order), `note` (one short sentence about what is missing, or `null`: the page lists such parts by name under their status), `choice` (`true`: a part of many gigabytes the player can leave out on the page; needs `unpacked_mb`, what it takes on the disk; `memory_mb` is the memory a computer should have for it). A choice starts on where there is room for it, else off. `alternative` (`true`: another version of the mod, as a slower or faster clock, that works but only one at a time; it is installed left off, and the player switches versions on the mod's page |
 | `never_installed` | `what` and `note`: what is never installed (plug-ins) |
 | `known_issues` | short lines about what is wrong, shown on the card (optional) |
 | `steps` | fixed things the launcher does (optional): `{"do": "leave_out", "file": "name"}` ([MOD_CATALOGUE.md](MOD_CATALOGUE.md)) |
@@ -117,7 +119,7 @@ A recipe is data. Any key that is not listed here is refused, as is code, markup
 | `source` | where the statuses come from |
 
 Rules the checker enforces: a part that is `not_yet` and has a `match` must be `leave_off`; a pack with a part that does not
-work is never "Works"; at least one folder name or file name to recognise it by; links https only.
+work is never "Works" (an add-on that is `leave_off` does not count when it is `untested`, or when it is `not_yet` and `known_issues` says what is missing: it keeps its own mark); at least one folder name or file name to recognise it by; links https only.
 
 **Statuses come from [MOD_INDEX.md](MOD_INDEX.md)** ("Packs"). When a part is fixed, change its one line (`status`, and
 `leave_off` to `false`), update MOD_INDEX, and run `python3 tools/mod_packs.py header` to refresh the launcher's copy

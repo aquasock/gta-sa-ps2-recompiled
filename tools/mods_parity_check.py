@@ -7,15 +7,15 @@ is written.
 
 --real DIR   real mod archives to try too (default ~/Desktop/gta_sa_mods; read only, skipped when missing). Their .7z / .rar
              go to the inbox in both paths; a .zip is installed by both.
-Builds tests/mods_native/mods_native_cli.cpp (launcher/model/mods_native.cpp + src/game/sa_mod_install.cpp) and runs it beside
+Builds tests/mods_native/mods_native_cli.cpp (launcher/model/mods_native.cpp + src/core/mods/mod_install.cpp) and runs it beside
 `python3 tools/mods.py`, both on SA_MODS_DIR = a scratch folder. Exits non-zero on a difference.
 
-Known, intended differences (the phone installer's safety rules, src/game/sa_mod_install.h): it also writes `name=` into a new
+Known, intended differences (the phone installer's safety rules, src/core/mods/mod_install.h): it also writes `name=` into a new
 mod.ini, never writes PC programs / plug-ins (.asi .dll .exe .cleo) or unknown file types, so an install is compared as: the
 same mod folders, the same files except those it skips, the same keys in mod.ini apart from name=. It also drops the number
 download sites put before a name ("1154533987_Peugeot" becomes "Peugeot") and files a finished inbox item under mods/.installed
 (python: mods/_install/.installed); the check ignores those three. The native installers also write readme_modbay.txt and description= / description_source=
-(src/game/sa_modmgr_meta.h, once, at install); tools/mods.py leaves them for the Mod Bay's first view of the mod: ignored too.
+(src/core/mods/mod_meta.h, once, at install); tools/mods.py leaves them for the Mod Bay's first view of the mod: ignored too.
 """
 import argparse
 import json
@@ -34,7 +34,7 @@ import headless  # noqa: E402
 import rar_fixture  # noqa: E402
 # json.cpp: jsonQuote / jsonList, which mods_native.cpp uses since cleanup6 (d79e96fe)
 SOURCES = ["tests/mods_native/mods_native_cli.cpp", "launcher/model/mods_native.cpp", "launcher/model/json.cpp",
-           "src/game/sa_mod_install.cpp", "src/util/unarc.cpp"]
+           *headless.MOD_INSTALLER]
 SKIPPED = {".url", ".asi", ".dll", ".exe", ".cleo", ".bat", ".cmd", ".msi", ".lnk", ".ps1", ".vbs", ".sh", ".com", ".scr", ".reg",
            ".ggm"}  # a model editor's file: no type the game uses
 # JSON keys that legitimately differ between two runs on two folders
@@ -55,14 +55,15 @@ def build(out_dir, phone=False):
     """phone: the same code with SA_MODEXT_RUNS=0, as on Android / iOS (no unpacker is run, only the built-in reader)"""
     os.makedirs(out_dir, exist_ok=True)
     exe = os.path.join(out_dir, "mods_native_cli" + ("_phone" if phone else ""))
-    paths = [os.path.join(ROOT, s) for s in SOURCES + ["launcher/model/mods_native.h", "src/game/sa_mod_install.h", "src/game/sa_mod_external.h",
-                                                             "src/game/sa_mod_limits.h", "src/game/sa_mod_status.h", "src/util/zip.h", "src/util/zlib_util.h",
+    paths = [os.path.join(ROOT, s) for s in SOURCES + ["launcher/model/mods_native.h", "src/core/mods/mod_install.h", "src/core/mods/mod_external.h",
+                                                             "src/core/mods/mod_limits.h", "src/core/mods/mod_status.h", "src/util/zip.h", "src/util/zlib_util.h",
                                                              *("src/util/unarc%s.h" % n for n in ("", "_io", "_codecs", "_ppmd", "_rar"))]]
     if os.path.exists(exe) and os.path.getmtime(exe) >= max(os.path.getmtime(p) for p in paths):
         return exe
+    zflags, zlibs = headless.zlib_args("mods_parity_check")
     cmd = [compiler(), "-std=c++20", "-O1", "-Wall", "-Wextra", "-Wno-deprecated-declarations", "-DSA_MODS_ZLIB", *(["-DSA_MODEXT_RUNS=0"] if phone else []), "-I",
-           os.path.join(ROOT, "src"), "-I", os.path.join(ROOT, "launcher"), *[os.path.join(ROOT, s) for s in SOURCES],
-           "-lz", "-o", exe]
+           os.path.join(ROOT, "src"), "-I", os.path.join(ROOT, "launcher"), *zflags, *[os.path.join(ROOT, s) for s in SOURCES],
+           *zlibs, "-o", exe]
     if os.name == "nt":  # the launcher's manifest: without it the arguments and names are in the computer's code page
         res = os.path.join(out_dir, "utf8.o")
         subprocess.run(["windres", "win_utf8.rc", "-o", res], cwd=os.path.join(ROOT, "src", "util"), check=True)
@@ -87,6 +88,14 @@ def run_python(root, args, external=False):
     if p.returncode and (result is None or "error" not in result):
         result = {"error": "error", "message": p.stderr.strip()}
     return result or {}
+
+
+def installed_files(run, scratch, side, src, name):
+    """install src/name with one side into a mods folder of its own: the files it wrote, relative to their mod folder"""
+    root = os.path.join(scratch, side + name, "mods")
+    os.makedirs(root)
+    run(root, ["install", os.path.join(src, name)])
+    return {os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/").split("/", 1)[-1] for d, _, fs in os.walk(root) for f in fs}
 
 
 def run_native(exe, root, args, external=False):
@@ -224,7 +233,7 @@ def native_inbox(exe, root, src):
 
 def unpacker_inbox(exe, scratch, src):
     """a .rar / .7z in the inbox (and directly in the mods folder) is unpacked by the launcher itself when an unpacker is
-    installed (src/game/sa_mod_external.h, tools/mods.py unpack_external), on both sides; with none (SA_MODS_EXTERNAL=0) the
+    installed (src/core/mods/mod_external.h, tools/mods.py unpack_external), on both sides; with none (SA_MODS_EXTERNAL=0) the
     native side uses its own reader and python keeps it in the inbox with the install hint, never 'Nothing to install'."""
     import mods  # tools/mods.py (the lookup list is its own)
     tools = mods.external_tools()
@@ -285,7 +294,7 @@ def unpacker_inbox(exe, scratch, src):
 
 
 def chips(exe, scratch):
-    """the chip of each mod ("does it work", src/game/sa_mod_status.h, tools/mod_status.py): made-up mods and the file the game would
+    """the chip of each mod ("does it work", src/core/mods/mod_status.h, tools/mod_status.py): made-up mods and the file the game would
     have written, with the answer each must give, the same from both sides"""
     import mod_status
     root = os.path.join(scratch, "chips", "mods")
@@ -302,7 +311,7 @@ def chips(exe, scratch):
         "script waits for access": (["cleo/a.cs"], "chip=needs_access\nwhy=needs_access\nn=1\nname=a.cs\nscripts=1\n", "needs_access needs_access"),
         "access given": (["a.cs"], "chip=needs_access\nwhy=needs_access\nscripts=1\n", "not_tried changed"),
         "script works, access given since": (["a.cs"], "chip=works\nwhy=all_used\nscripts=1\n", "works all_used"),
-        "script not started": (["a.cs"], "chip=not_tried\nwhy=scripts_wait\nscripts=1\n", "not_tried scripts_wait"),
+        "script not started": (["a.cs"], "chip=not_tried\nwhy=scripts_wait\nscripts=1\naccess=1\n", "not_tried scripts_wait"),
         "all replaced": (["a.dff"], "chip=replaced\nwhy=all_replaced\nn=1\nname=sounds\n", "replaced all_replaced"),
         "all replaced by a mod that is off": (["a.dff"], "chip=replaced\nwhy=all_replaced\nn=1\nname=Off\n", "not_tried changed"),
         "some replaced": (["a.dff", "b.dff"], "chip=works\nwhy=some_replaced\nn=1\nname=sounds\n", "works some_replaced"),
@@ -383,10 +392,21 @@ def fixtures(d):
         data = open(path, "rb").read()
         open(path, "wb").write(data.replace(b"#" * len(raw), raw))
     make_zip(os.path.join(d, "alphabets.zip"), {"Мой мод/car.dff": blob, "日本の車/машина.dff": blob})  # two mods, no Latin letter
-    import mods_gamefolder_check  # the script sets in CLEO/ (tools/mods.py cleo_parts, sa_mod_install.cpp cleoParts)
+    import mods_gamefolder_check  # the script sets in CLEO/ (tools/mods.py cleo_parts, core/mods/mod_install.cpp cleoParts)
     make_zip(os.path.join(d, "cleosets.zip"), {"Fake Game/" + k: v for k, v in mods_gamefolder_check.CLEO_SETS.items()
                                                if not k.endswith(".sav")})  # an unknown file type: the native side never writes it
     make_zip(os.path.join(d, "slip.zip"), {"../evil.dff": blob})
+    # a copy with a password: the "encrypted" bit (bit 0 of the general purpose flags) set in the local and the central headers; both
+    # sides refuse it before they read a byte of data (code mod_password: the computer's launcher turns it into its password box)
+    path = os.path.join(d, "locked.zip")
+    make_zip(path, {"Locked Car/car.dff": blob, "Locked Car/car.txd": blob})
+    raw = bytearray(open(path, "rb").read())
+    for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+        i = raw.find(sig)
+        while i >= 0:
+            raw[i + at] |= 1
+            i = raw.find(sig, i + 4)
+    open(path, "wb").write(bytes(raw))
     make_zip(os.path.join(d, "empty.zip"), {"notes.txt": b"nothing useful"})
     open(os.path.join(d, "broken.zip"), "wb").write(b"not a zip at all")
     open(os.path.join(d, "single.dff"), "wb").write(blob)
@@ -431,7 +451,7 @@ def main():
         import mods  # its list of unpackers is its own (PATH, and Program Files\\7-Zip on Windows)
         both("list (no folder)", ["list"])
         chips(exe, scratch)
-        sources = ["wrapped.zip", "bigpack.zip", "modloader_one.zip", "script.zip", "single.dff", "folder_mod", "slip.zip", "empty.zip", "broken.zip", "name437.zip", "nameutf8.zip", "alphabets.zip", "unknown.xyz", "missing.zip"]
+        sources = ["wrapped.zip", "bigpack.zip", "modloader_one.zip", "script.zip", "single.dff", "folder_mod", "slip.zip", "locked.zip", "empty.zip", "broken.zip", "name437.zip", "nameutf8.zip", "alphabets.zip", "unknown.xyz", "missing.zip"]
         if not mods.external_tools():
             print("[mods-parity] SKIP the .7z / .rar sources: no unpacker for the python side")
         else:
@@ -462,12 +482,21 @@ def main():
             make_zip(os.path.join(src, name), dict(entries))
             fresh("install " + name, ["install", os.path.join(src, name)])
             for side, run in (("python", lambda r, a: run_python(r, a)), ("native", lambda r, a: run_native(exe, r, a))):
-                root = os.path.join(scratch, side + name, "mods")
-                os.makedirs(root)
-                run(root, ["install", os.path.join(src, name)])
-                found = {os.path.relpath(os.path.join(d, f), root).replace(os.sep, "/").split("/", 1)[-1] for d, _, fs in os.walk(root) for f in fs}
+                found = installed_files(run, scratch, side, src, name)
                 if not {"Bank_076/sound_001.wav", "GENRL/Bank_109/sound_002.wav"} <= found or "SoundFX.zip" in found:
                     fail("%s %s: the sounds are not unpacked (%s)" % (side, name, sorted(found)))
+        # PC-only folder shapes: an MPACK mission pack, and numbered saved-mission files in a folder of their own
+        shapes = {"mpack.zip": ([("MPACK/MPACK1/scr.scm", b"s"), ("MPACK/MPACK1/script.img", b"i"), ("MPACK/MPACK1/text.gxt", b"t")],
+                                {"data/script/main.scm", "data/script/script.img", "text/american.gxt"}),
+                  "missions.zip": ([("Missions/DYOM1.dat", b"1"), ("Missions/DYOM2.dat", b"2"), ("SD/ABCDE/1.mp3", b"m")],
+                                   {"DYOM1.dat", "DYOM2.dat", "SD/ABCDE/1.mp3"})}
+        for name, (entries, want) in shapes.items():
+            make_zip(os.path.join(src, name), dict(entries))
+            fresh("install " + name, ["install", os.path.join(src, name)])
+            for side, run in (("python", run_python), ("native", lambda r, a: run_native(exe, r, a))):
+                found = installed_files(run, scratch, side, src, name)
+                if not want <= found:
+                    fail("%s %s: not laid out as a mod folder (%s)" % (side, name, sorted(found)))
         for name in ("name437.zip", "nameutf8.zip"):
             root = os.path.join(scratch, name, "mods")
             os.makedirs(root)
@@ -495,7 +524,7 @@ def main():
         pack_args = ["--pack-id", "my-pack", "--pack-name", "My Pack", "--pack-version", "1.0", "--leave-off", "Plain Car", "--priority", "Cool Car=70"]
         fresh("install cleosets.zip", ["install", os.path.join(src, "cleosets.zip")])
         fresh("install cleosets.zip + recipe", ["install", os.path.join(src, "cleosets.zip"), "--pack-id", "town-pack", "--pack-name", "Town Pack",
-                                                "--pack-version", "1", "--leave-off", "Town Life"])
+                                                "--pack-version", "1", "--leave-off", "own lif"])
         fresh("install gamefolder.zip + recipe", ["install", os.path.join(src, "gamefolder.zip")] + pack_args)
         fresh("install a folder as a pack", ["install", os.path.join(src, "folder_mod"), "--pack-id", "fm", "--pack-name", "FM", "--pack-version", "2"])
         # the answers of a game-folder install: what was left out, what was switched off (the same numbers on both sides)
@@ -511,7 +540,7 @@ def main():
                            ("pack update", ["install", os.path.join(src, "gamefolder2.zip")] + pack_args[:4] + ["--pack-version", "2.0"] + pack_args[6:]),
                            ("pack off", None), ("pack on again", None),
                            ("remove-pack", ["remove-pack", "my-pack"])):
-            if step == "pack off":  # the whole pack: the part the recipe left off is remembered (src/game/sa_mod_pack.h)
+            if step == "pack off":  # the whole pack: the part the recipe left off is remembered (src/core/mods/mod_pack.h)
                 root = os.path.join(scratch, "pa", "mods")
                 parts = sorted(n for n in os.listdir(root) if os.path.isdir(os.path.join(root, n)) and n[0] not in "._")
                 args = ["disable"] + parts
@@ -578,6 +607,11 @@ def main():
         both("earlier " + third, ["earlier", third])
         both("earlier (already first)", ["earlier", sorted(names, key=str.lower)[0]])
         both("list after order", ["list"])
+        both("order, all turned round", ["order"] + sorted(names, key=str.lower, reverse=True))
+        both("list after order NAME...", ["list"])
+        both("order, two change places", ["order", first, third])
+        both("list after two changed places", ["list"])
+        both("order, one unknown", ["order", first, "no-such-mod"])
         both("enable unknown", ["enable", "no-such-mod"])
         both("enable ../x", ["enable", "../x"])
         both("remove " + second, ["remove", second])

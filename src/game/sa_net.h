@@ -1,6 +1,6 @@
 // [sa] Multiplayer, the game's side (docs/MULTIPLAYER.md): reads what this player does, hands it to the session (src/net/session.h), and
 // shows every other player as a person the game walks, drives or seats in a car; their names, their dots on the radar and the map, the
-// host's time and weather. The cars and people of the streets are sa_net_crowd.h, the page is ui/multiplayer_page.h.
+// host's time and weather. The cars and people of the streets are sa_net_crowd.h, the page is game/sa_multiplayer_page.h.
 //
 // OFF until somebody hosts or joins (the page, or SA_NET_HOST=PORT / SA_NET_JOIN=ADDRESS:PORT[,ADDRESS:PORT...], SA_NET_PLAYERS=2..4,
 // SA_NET_CODE=...). SA_NET_WAIT=1 (the launcher): only once the player stands in the world, and the player is told what it waits for.
@@ -33,6 +33,7 @@ namespace gtasa::net
     void install(PS2Runtime &runtime, const std::string &version); // main thread, after the trainer (its frame callback); `version`: both sides need the same
     void keepAlive();                          // main thread, every picture: keeps the connection while the game itself stands (pause menu, loading)
     void beforeSave();                         // game thread, before the game writes a save: nothing of the session is in it (sa_mapsave.cpp)
+    bool sessionOn();                          // any thread: a session runs, or waits for the world to be there (connected() is the game thread's)
     void shutdown();                           // main thread, at the end: says goodbye so the others need not wait for the timeout
     void drawNames();                          // main thread, with the other overlays: the names over the others' heads
 
@@ -149,6 +150,7 @@ namespace gtasa::net
     uint32_t playerColour(int player);        // 0xRRGGBB, of the name and the dot
     void setNameColour(int player, int32_t rgb);  // another one on this screen (a team's, from a script); below 0: the player's own again
     bool connected();                         // hosting or joined
+    bool withOthers();                        // the same, or looking for a host that has vanished (main thread)
     bool missionsHeld();                      // the game's "on a mission" is set by the session, there is none
     int ownId();                              // -1 while not connected
     bool sendModEvent(const sa_net::ModEvent &e, std::string &why);

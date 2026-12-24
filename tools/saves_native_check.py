@@ -27,7 +27,7 @@ import ps2max_parse  # noqa: E402
 from sa_paths import ROOT  # noqa: E402
 
 SOURCES = ["tests/saves_native/saves_native_cli.cpp", "launcher/model/saves_native.cpp", "launcher/model/saves_formats.cpp", "launcher/model/mods_native.cpp",
-           "launcher/model/json.cpp", "src/debug/bundle.cpp", "src/debug/scrub.cpp", "src/game/sa_mod_install.cpp", "src/util/unarc.cpp"]
+           "launcher/model/json.cpp", "src/debug/bundle.cpp", "src/debug/scrub.cpp", *headless.MOD_INSTALLER]
 FOLDER = "BASLUS-20946GTA50000"
 SIZE = 202752
 VERSION = 0x641DDC4C  # the word the game checks (PC 1.0 saves: 0x35DA8175)
@@ -44,9 +44,10 @@ def check(cond, what):
 
 
 def build_cli(out_dir):
+    zflags, zlibs = headless.zlib_args("saves_native_check")
     return headless.build_test("saves_native_check", SOURCES, "saves_native_cli", out_dir=out_dir, includes=("launcher",),
                                deps=("launcher/model/saves_native.h", "launcher/model/saves_formats.h","launcher/model/mods_native.h", "src/util/*.h"),
-                               flags=("-std=c++20", "-O1", "-Wall", "-Wextra", "-Wno-deprecated-declarations", "-DSA_MODS_ZLIB"), libs=("-lz",),
+                               flags=("-std=c++20", "-O1", "-Wall", "-Wextra", "-Wno-deprecated-declarations", "-DSA_MODS_ZLIB", *zflags), libs=zlibs,
                                label="saves-native")
 
 

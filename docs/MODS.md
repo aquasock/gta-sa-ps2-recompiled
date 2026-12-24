@@ -39,7 +39,7 @@ how it ended) with Copy and Export, for bug reports (`docs/LAUNCHER.md`, Mods).
    its `_install` sub folder). The game finds it by itself (when it starts, and every two seconds while it runs; a file that is
    still being copied waits until it stops changing) and says so: "Found 1 new mod: Misterix 3.rar. Open F5 > Mods (Mod Bay) and press I".
 2. Open the Mod Bay (F5 > Mods) and press **I** (or click "Install all"; in the unified menu: Mods > "Install all (inbox)").
-3. The result card says what was installed, whether a restart is needed, what the mod **wants** (see Allow below) and what it needs.
+3. The result card says what was installed, whether a restart is needed and what else the mod needs.
 
 The installed archive moves to `mods/.installed/` and its hash is remembered, so the same archive is never installed twice.
 Dropping a file on the game window still works on a computer, and `mods install PATH` / `mods inbox install` are for tests.
@@ -69,7 +69,7 @@ player had before are never changed; `python3 tools/mods.py cleanup` does the sa
 pack: `--pack-id ID --pack-name NAME --pack-version V` (written to each part's `mod.ini` as `pack_id=`, `pack=`, `pack_version=`),
 `--leave-off PART` (a part installed but switched off, unless the player already switched it), `--priority PART=N`. Installing
 the same pack again, or a newer version, replaces its older parts (they go to `mods-removed`). `python3 tools/mods.py remove-pack
-ID_OR_NAME` moves every part of a pack to `mods-removed`. The same rules run in C++ for phones (`src/game/sa_mod_install.cpp`,
+ID_OR_NAME` moves every part of a pack to `mods-removed`. The same rules run in C++ for phones (`src/core/mods/mod_install.cpp`,
 `launcher/model/mods_native.cpp`, with a progress callback and a cancel flag); `python3 tools/mods_parity_check.py` runs both on the
 same vectors (`tools/mods_bigzip_check.py`, run by it, has the zips with files of gigabytes). `--skip PART` leaves a part of a PC game
 folder out (its folder's name holds the text); the result lists it as "not chosen". The size rules are the
@@ -82,11 +82,11 @@ as a pack) and `CLEO/` (one mod, "CLEO scripts"; a sub folder with starting scri
 CLEO scripts" of the pack "Urbanize", so it has its own switch; it stays with the rest when the two name each other's files or nothing else is in `CLEO/`); the PC game's own files, Mod Loader's own `modloader/.data` and every `.asi` / `.dll` /
 `.exe` / `.cleo` are never copied, and the result line says what was left out, how big it was and why. The priorities of
 `modloader.ini` (its default profile) are written to each part's `mod.ini` (`priority=`; any pack, not only game folders). A part
-with a file over the limits ("What the installer does") is left out whole with the reason; over 2 GB in all it asks first. It is a game folder when `modloader/` stands next to two of the game's folders or an `.exe`,
+that is damaged is left out whole with the reason. It is a game folder when `modloader/` stands next to two of the game's folders or an `.exe`,
 at the top or one or two wrapper folders down. A folder of a pack that holds its own `.img` next to sub folders stays one mod. The
 in-game installer and the phone installer (C++) follow the same rules (`python3 tools/mods_parity_check.py`). Test: `python3 tools/mods_gamefolder_check.py`. What the pack's parts do here: [MOD_INDEX.md](MOD_INDEX.md) "Packs".
 
-**Script access:** a mod with CLEO scripts may change the game's script variables (`cleo_globals`) without being asked. To take it back, open the mod, then **Settings**, and press **Revoke script access** (in the game: the mod's details, **A**; `mods deny NAME`; `python3 tools/mods.py revoke NAME`): `modmanager.ini [allow]` then holds `no_globals` for it. **Allow script access** gives it again. The other permissions (`cleo_any`, `cleo_memory`, `native_any`) are never given by default. `SA_MODS_ALLOW=0` = the old rule, only `mod.ini`.
+**Script access:** scripts run without asking. They reach the game's own memory (never the computer's) and the files of their own mod folder, nothing else. If you don't trust a mod's scripts, take the access away: open the mod, then **Settings**, and press **Revoke script access** (in the game: the mod's details, **A**; `mods deny NAME`; `python3 tools/mods.py revoke NAME`). `modmanager.ini [allow]` then holds `no_globals` for it, and a script of that mod stops at the first thing that needs the access: writing the game's script variables or memory, or a game command the CLEO and Lua layers do not check. **Allow script access** gives it back. A `permissions=` line in an old `mod.ini` does no harm and does nothing.
 
 ## How SA modding normally works, and how this differs
 
@@ -123,11 +123,9 @@ which is bsdtar), then the built-in reader. The launcher does the same without l
 unpackers off.
 
 - An installed unpacker is looked up in `PATH` and the usual install folders, started with an argument list (never through a shell),
-  reads nothing from the keyboard, and unpacks into a `.sa-ext` folder inside the staging folder. The tree is then checked (entry
-  count, sizes, unsafe names refuse the archive, links dropped, PC plug-ins and `.md` / `.url` files left out), and a tool that writes
-  past a limit is stopped.
-- Safety, whatever unpacks it: absolute paths, `..`, drive letters, links and devices are refused, limits apply to the number of
-  files, each file and the whole archive, what it needs must fit on the disk, and everything is unpacked into `mods/.staging` first
+  reads nothing from the keyboard, and unpacks into a `.sa-ext` folder inside the staging folder. The tree is then checked (unsafe names refuse the archive, links dropped, PC plug-ins and `.md` / `.url` files left out), and a tool that writes
+  more than the archive says, or that eats into the disk's reserve, is stopped.
+- Safety, whatever unpacks it: absolute paths, `..`, drive letters, links and devices are refused, what it needs must fit on the disk, and everything is unpacked into `mods/.staging` first
   and only then moved into place.
 - `tools/mods.py install` on the command line has no reader of its own: without an installed unpacker it puts the archive in the
   inbox, and the launcher or the game installs it from there.
@@ -139,9 +137,16 @@ unpackers off.
 | `.7z` | LZMA, LZMA2, PPMd, Deflate, Deflate64, BZip2, stored; the filters x86 (BCJ, BCJ2), ARM, ARM Thumb, ARM64, PowerPC, SPARC and Delta; solid archives | a password, an archive split into parts (`.7z.001`), Zstandard / Brotli and other methods of special 7-Zip versions |
 | `.rar` | RAR 3 / 4 and RAR 5: normal and PPMd compression, stored, solid archives, the filters WinRAR uses (x86, ARM, Delta, RGB, audio) | a password, one part of several (`.part1.rar`), files made by WinRAR 2 or older, a filter that is not WinRAR's own, dictionaries over 4 GB (WinRAR 7) |
 
-An archive that needs more memory than is allowed (2 GB) is refused with the number. A
+An archive that needs more memory to unpack than the computer can give (three quarters of it) is refused with the number. A
 big dictionary over a small archive is fine: only what the files need is used. Every file's checksum is compared, and a damaged
 archive installs nothing. `tools/unarc_check.py` makes archives with every method and checks each file; `--fuzz N` feeds it broken ones.
+
+**Install Creator installers (`.exe`).** Some old PC mods come as a setup program made with Clickteam Install Creator. The game and
+the launcher read such a file as an archive: **it is never run**. Drop it on the window or on the Mods page like a zip, or put it in
+the mods folder. Only the files in its own list are written, with the rules and limits of a zip: PC programs and plug-ins are left
+out, and an unsafe path, a wrong size, a wrong checksum or damaged data refuses the whole installer. Other kinds of installer (Inno
+Setup, NSIS ...) are not read. `tools/mods.py install` on the command line puts one in the inbox. Code:
+`src/core/mods/mod_clickteam.{h,cpp}`; test: `tools/mod_install_check.py`, which makes its own installers.
 
 ## On Android and iPad
 
@@ -160,33 +165,29 @@ PC, and some mods that run on a computer will crash the game or look wrong there
   copied there with the Files app works the same as an installed one.
 
 A first install shows a short warning. What the installer does, on both (one shared implementation,
-`src/game/sa_mod_install.h`):
+`src/core/mods/mod_install.h`):
 
 - It lays the mod out as the desktop does (see the quick guide above: wrapper folders stripped, a pack split into one mod
   per part, `mod.ini` gets `installed_from=`), unpacks into `mods/.staging` first and moves each mod folder into place in
   one step. An existing mod is never overwritten (a second copy becomes `name-2`); saves, settings and the disc are never
   touched.
 - It refuses the whole mod for: paths that leave the mods folder (absolute, `..`, drive letters), links, password-protected
-  archives, a file over 8 GB, more than 200 000 files, a file that does not unpack to the size the zip says or that packs better than 1 to 500
-  (a zip bomb), and any native code for a phone or computer
-  (`.so`, `.dex`, `.apk`, `.jar`, `.dylib` ..., or a file that starts like an executable whatever its name).
-- An archive or an unpacked folder over 2 GB is not refused: the launcher says its size and asks first (`tools/mods.py install --big` /
-  `install-inbox --big` is the yes), then only the free disk space counts. That is safe for a zip because its directory lists every
-  file's size: the sum is compared with the free space before a byte is written, no file gets more bytes than it says, each is
-  checked (size and checksum), and everything goes to `mods/.staging` first, which a stop, an error or a full disk removes. Files are
-  written piece by piece, so an `.img` of 3 GB needs no memory, and a zip over 4 GB (zip64) is read. For a `.7z` /
-  `.rar` the unpacker lists the names and sizes first and the same checks run on that list; when it cannot list them, 2 GB is the
-  limit and the archive's own size must fit. A disk that fills up during any of this is reported as a full disk, and unpacking never uses the system's temp folder
-  (`tools/mods_space_check.py`). The game's own installer (a file dropped on the game, an item in the inbox at a start) does not ask: it leaves anything over
-  2 GB where it is and points to the launcher, whose Inbox page says so too (**Install all** there asks, then installs it). Nothing is
-  copied when the disk would be left with less than 1 GB free. The numbers live in `src/game/sa_mod_limits.h` and `tools/mods.py`
-  (`tools/imgtxd_check.py` compares them).
-- It leaves out, with a note in the result: PC plug-ins and programs (`.asi`, `.dll`, `.exe`, `.cleo`, `.bat` ...), the
+  archives (a computer's launcher asks for the password instead, see "Archives with a password"), and a file that does not unpack to
+  the size or the checksum the archive says.
+- **Size limits:** none but your disk. Any number of files, a file or an archive of any size, on a computer, a phone and a tablet alike,
+  in the launcher and in the game. The sizes an archive lists are compared with the free space before a byte is written, no file gets more bytes than it
+  says, and at least 1 GB stays free (16 MB for a mod under 256 MB). An archive that lists no sizes is watched while it unpacks and stopped when the disk
+  gets that full. Files are written piece by piece, so an `.img` of 3 GB needs no memory, and a zip over 4 GB (zip64) is read. Everything goes
+  to `mods/.staging` first, which a stop, an error or a full disk removes; the system's temp folder is never used
+  (`tools/mods_space_check.py`). The one rule lives in `src/core/mods/mod_limits.h` and `tools/mods.py`. What the game can then load: "Limits" below.
+- It leaves out, with a note in the result: programs and plug-ins of a computer or a phone (`.asi`, `.dll`, `.exe`, `.cleo`, `.bat`, `.so`, `.dex`,
+  `.apk`, `.jar`, `.dylib` ..., or a file that starts like an executable whatever its name), the
   `__MACOSX` folder and other system files, and file types the game does not use (PDFs, web links ...).
 - A single CLEO script (`.cs`, `.csa`, `.csi`, `.cs3`, `.cs4`, `.cm`) becomes a mod of its own with the script in its `cleo/` folder; a single Lua
   script becomes `scripts/main.lua`.
 - `.zip`, `.7z` and `.rar` are unpacked on the phone or tablet itself, with the same checks for all three (see "The built-in
-  reader"). One with a password or in several parts is refused: repack it as a `.zip` on a computer.
+  reader"). One with a password or in several parts is refused: unpack it on a computer (the launcher there asks for the password)
+  or repack it as a `.zip` without one.
 - A file the game could not install stays in the inbox: the game says so once and does not try it again, and the launcher's
   Mods page shows it with the reason and a Remove button (it moves to `mods-removed`). Adding the same file again gives it
   another try. The record is `mods/.installed/failed.txt`.
@@ -246,7 +247,7 @@ vehicle and weapon names), the files with format and size, conflicts (who wins),
 **Card page layout (rows and cards).** Each mod shows its name, its **category** (the launcher's: `Vehicles +1` means files of one more
 kind too), author and version, **one line of its description** (from `mod.ini`, else the readme the installer kept, else the
 generated summary; shortened with "..." when it does not fit, the page on the right has the whole text), the verdict chip, **status
-marks** and a state colour down the card's left edge (green works, amber partly or needs script access, red does not work,
+marks** and a state colour down the card's left edge (green works, amber partly or script access off, red does not work,
 grey nothing known, replaced or off). Status marks: `CONFLICT n` (the mod loses n files to a mod loaded after it, the details name
 the winner), `WINS n` (it wins n files against other mods), `RESTART` (switched this session, its data files apply at the next start),
 `NEEDS x` (a mod it requires is missing). The details list the category and file counts per category, size, files in use, and the
@@ -270,13 +271,13 @@ Both screens share one piece of code (`src/game/sa_modmgr_view.*`), so the marks
 also brings back the plain rows of this tab (no chips, no second line).
 
 **Does it work? The chip.** Each mod carries ONE chip, the same word in the game's menus and on the launcher's Mods page
-(`src/game/sa_mod_status.h` is the one list of chips and reasons), and the mod's page says why in one line:
+(`src/core/mods/mod_status.h` is the one list of chips and reasons), and the mod's page says why in one line:
 
 | Chip | Colour | What it means |
 |---|---|---|
 | **WORKS** | green | everything that matters in the mod is used |
 | **PARTLY** | amber | it works, but something you would miss is left out, or a script of it stopped, or a mod it needs is missing |
-| **NEEDS SCRIPT ACCESS** | amber | its script stopped because it may not write the game's script variables yet: allow script access |
+| **SCRIPT ACCESS OFF** | amber | its script stopped because you took its script access away: *Allow script access* gives it back |
 | **NOT SUPPORTED** | red | nothing in it can work here: only PC plug-ins, a script that needs the PC game, files for another game, a format the game can't read |
 | **REPLACED** | grey | other mods replace every file of it: load order, not a fault |
 | **NOT TRIED YET** | grey | nothing is known: the game has not loaded it since it was installed or changed, or its script has not started |
@@ -337,7 +338,7 @@ open and close the group**; its parts then stand under it, indented, with their 
 is just that mod. On the card page the group is a cell in the grid or a row on a phone; Space (or the switch, or R3 > the pack
 actions on a pad) does the same, Right / Left on a one-pane list open / close it, and the right pane lists the parts.
 
-Names are for the screen only, no folder is renamed (`src/game/sa_mod_pack.h`, shared with the launcher): parts that came from one
+Names are for the screen only, no folder is renamed (`src/core/mods/mod_pack.h`, shared with the launcher): parts that came from one
 folder of the pack (`Bonus - HQ VC Fire`, `Bonus - HQ VC PCJ`) belong together, and a name said twice is said once (`RoSA Project
 Evolved v1.2 - RoSA Project Evolved -  Exterior` is *RoSA Project Evolved - Exterior*). When only one such set of a bigger pack is in the
 mods folder, the group is called after the set, not after the pack it came out of.
@@ -369,7 +370,7 @@ Insert** (the hub), **F6** (quick save) and **F7** (quick load; both can be move
 every mode, and while a tool's chord is held (Ctrl+Shift+F9) a script does not see F9 either, so a mod on plain F9 and the bug capture
 never fire together. With *Tool keys* = Plain F-keys (an sa.ini from before `defaults.version` 5, `SA_TOOL_KEYS=2`) the tool keys are the
 port's again and both react, as before; Off frees them all. The page and the control command `modkeys reserved` read this one table
-(`src/game/sa_toolkeys.cpp`), so a rebound F8 shows its new key and F6 / F7 are never listed.
+(`src/game/sa_portkeys.cpp`, over the tool keys of `src/core/input/tool_keys.h`), so a rebound F8 shows its new key and F6 / F7 are never listed.
 
 Where the keys come from, and how sure each one is:
 
@@ -418,15 +419,21 @@ about a third of a second (a word: once), as if you had pressed it. Nothing else
 
 **Where it is saved.** `modkeys.ini` next to `sa.ini` (the settings home): one `modkey.<mod>|<file>|<k|w|l>|<ask>.t = <your key>` line per change. It is
 a member of the settings **profiles** (F2 > Settings profiles), so a profile carries it; a mod update, or switching the mod off and on, does not touch it;
-a damaged line is skipped and the rest still works. The format is read and written by one module (`src/game/sa_modkeymap_core.*`), shared with the
-launcher: the launcher's Mods page shows the keys you changed for a mod with a Reset and a step to the next / previous key.
+a damaged line is skipped and the rest still works. The format is read and written by one module (`src/core/mods/mod_keymap_core.*`), shared with the
+launcher.
+
+**In the launcher.** Mods > the mod > **Settings** has one row per key: what it does when the mod says so, and the key in use on a key cap. Click
+the cap, it says *Press a key*; press the key you want. Esc or a click elsewhere leaves it as it was. The small controller beside it opens the pad's
+buttons: choose the ones to hold together, then *Use these buttons* (on a phone the cap opens them at once). A key of the port itself is refused
+("F5 is taken: Trainer menu"); a key that a control of the game or another mod uses is taken, with a line that names it. A changed key has a
+small arrow that brings back the mod's own.
 `SA_MODKEYMAP=0`: no changing (the old read-only list). Cost: nothing per frame while no change exists (one atomic read in each script host).
 Control command: `modkeymap` (`list`, `set mod;file;k|w|l;ask;target`, `reset`, `resetmod`, `press`). Checks: `python3 tools/modkeymap_check.py` (the stored
 part, headless) and `tools/modkeymap_live.py` (synthetic CLEO and Lua scripts, hidden runs).
 
 ### What a mod is about (description, summary, readme)
 Done **once, when the mod is installed** (the game's installer, the launcher's native installer and `mods describe` use the same
-code, `src/game/sa_modmgr_meta.h`; the Mod Bay only reads the result): a file `readme_modbay.txt` in the mod's folder holds a
+code, `src/core/mods/mod_meta.h`; the Mod Bay only reads the result): a file `readme_modbay.txt` in the mod's folder holds a
 **summary** generated from file names only ("Changes 3 models (copcarla, ...), 33 CLEO scripts, replaces the story script
 (main.scm). Also holds 2 PC plug-in files ..."), the name of the mod's **readme** and its whole text. The readme is chosen by file
 name (Read Me / readme / Leeme / Lisez-moi / info / about first, other `.txt` / `.md` / `.nfo` next, install / setup / changelog /
@@ -441,7 +448,7 @@ different order) is byte-identical.
 
 ### Categories (Vehicles, Weapons, Peds / Skins, Maps / World, Audio, Scripts / CLEO, UI / Textures, Other)
 A mod's categories come from its file names alone (no archive is opened, no game table is read, so the same folder always gives the
-same answer; `classifyFolder` in `src/game/sa_modmgr_meta.h`, pure functions with no UI). Each file votes once: a `cleo/` or
+same answer; `classifyFolder` in `src/core/mods/mod_meta.h`, pure functions with no UI). Each file votes once: a `cleo/` or
 `scripts/` folder, `.cs .csa .csi .cleo .lua .asi .dll .fxt .scm` and `script.img` are *Scripts / CLEO*; `.wav .mp3 .ogg .flac .adf`
 and `audio/`, `sfx/` folders *Audio*; `handling.cfg`, `vehicles.ide`, `carcols.dat`, `carmods.dat`, a model or texture named like one of
 the game's cars (`infernus.dff`) or in a `vehicles/` folder *Vehicles*; `weapon.dat`, `melee.dat` and the weapon models *Weapons*;
@@ -504,7 +511,7 @@ homepage=https://example.org
 |---|---|
 | `.dff` model, `.txd` textures (PS2 format) | Replaces the archive entry of that name. Supported. |
 | `.dff` / `.txd` (PC format) | Drawn by the host model drawer (see "PC-format files"); a PC `.txd` named after a disc dictionary also replaces that dictionary's textures by name (see "Textures"). Plug-in point: `formats::registerHandler` in `sa_mod_formats.h` (`hostDrawable`, `acceptPc`, `acceptLoose`). |
-| `.ifp` animations named after a disc animation file (`ped.ifp`, `car_chat.ifp` ...) | Checked and merged by animation name into the disc's file (see "Animations and collision"). A new animation pack (an `.ifp` name the disc does not have): planned. |
+| `.ifp` animations named after a disc animation file (`ped.ifp`, `car_chat.ifp` ...) | Checked and merged by animation name into the disc's file (see "Animations and collision"). An `.ifp` name the disc does not have is a new animation file: scripts ask for it by its name. |
 | `.col` collision named after a disc collision file | Checked; PC `COL3` / `COL4` entries are converted to the console's `COL2` (see "Animations and collision"). |
 | `handling.cfg`, `weapon.dat`, `pedstats.dat` | Merged. **Read again while the game plays**, no restart (see "Changing mods while playing"). |
 | `*.ide`, `*.ipl`, `carcols.dat`, `carmods.dat`, `gta.dat` | Merged. Restart to apply. |
@@ -512,12 +519,12 @@ homepage=https://example.org
 | `.lua` scripts (`scripts/main.lua`) | Run in the game. |
 | `.cs` `.csa` `.csi` (compiled CLEO scripts) | Run through the checked CLEO layer, see [CLEO.md](CLEO.md). |
 | `.cs3` `.cs4` (CLEO 3 / CLEO 4 scripts) | The same bytecode and loader as `.cs`, started with the game and listed with their flavour (`cleo list`). A command CLEO 4 added that the layer does not have stops that script with the reason (see [CLEO.md](CLEO.md)). |
-| `.cm` (CLEO custom mission) | Started by a CLEO script's `0A94`, as one more CLEO thread (not a game mission); never at start-up. `0A94` from the game's own `main.scm` is not supported. See [CLEO.md](CLEO.md) "Custom missions". |
+| `.cm` (CLEO custom mission) | Started by a CLEO script's `0A94`, as one more CLEO thread (not a game mission); never at start-up. `0A94` from a `main.scm` thread is not supported. See [CLEO.md](CLEO.md) "Custom missions" and "CLEO commands in main.scm". |
 | `.asi` `.dll` `.exe` `.cleo` (native plug-ins) | Never loaded (skipped when installing). |
 | `.wav` `.ogg` `.mp3` sound effects in the PC bank layout (`GENRL/Bank_096/sound_001.wav`) | Replace that sound of the game's sound banks, mixed by the host (see "Sounds"). |
 | `.fxt` text files, PC `.gxt` text tables | Merged by key into the game's text, the disc's file is never changed (see "Text"). |
 | `.png` `.dds` `.tga` loose textures named after a texture | Replace that texture wherever the game uses it (see "Textures"). |
-| `.img` inside a mod | A PC `gta3.img` / `player.img` / `gta_int.img` / `cutscene.img` / `cuts.img` (VER2) is unpacked once into `_unpacked_<name>/` beside it and its entries are matched like loose files (PC-format models, priority, conflicts). Over 2000 entries (a vanilla copy) is not unpacked unless `mod.ini` has `img_full=1`; `SA_MODS_UNPACK_IMG=0` = not unpacked. An archive the disc does not have (`models/myths.img`) is a new archive ("New models"). Its PC `.txd` entries that have the name of a disc dictionary (all of them when it holds only `.txd` files or is over 512 MB) are texture replacements, read straight out of the archive, with no unpacking; `txdp` lines of the mod's `.ide` that name a dictionary only the mod has are followed by the host and take no dictionary slot. This is how whole-map retextures (RoSA Project Evolved) work. `SA_MODS_IMGTXD=0`: as before; `SA_TEXMOD_INTERIORS=0`: `gta_int.img` textures are not matched. |
+| `.img` inside a mod | A PC `gta3.img` / `player.img` / `gta_int.img` / `cutscene.img` / `cuts.img` (VER2) is read where it is, with no copy on the disk, and its entries are matched like loose files (PC-format models, priority, conflicts). Collision (`.col`), animation (`.ifp`) and path-node entries that equal the disc's are left out. An archive of over 2000 entries is a copy of a whole game archive and is not used until you say so: Mod Bay > the mod > **Use whole archive** (W; it writes `img_full=1` to the mod's `mod.ini`), then restart. A PC model cannot be compared with the disc's, so unchanged PC models of such a copy are used too. `SA_MODS_IMG_INPLACE=0` = unpacked once into `_unpacked_<name>/` beside it, as before; `SA_MODS_UNPACK_IMG=0` = archives are not looked into. An archive the disc does not have (`models/myths.img`) is a new archive ("New models"). Its PC `.txd` entries that have the name of a disc dictionary (all of them when it holds only `.txd` files or is over 512 MB) are texture replacements, read straight out of the archive, with no unpacking; `txdp` lines of the mod's `.ide` that name a dictionary only the mod has are followed by the host and take no dictionary slot. This is how whole-map retextures (RoSA Project Evolved) work. `SA_MODS_IMGTXD=0`: as before; `SA_TEXMOD_INTERIORS=0`: `gta_int.img` textures are not matched. |
 | `preview.png`, `mod.ini`, `readme*` | The mod's own files; not game files. |
 
 ## If you know Mod Loader you already know this
@@ -559,7 +566,7 @@ mods/
   my-handling/
     data/handling.cfg   a loose disc file, by its path on the disc
   fast-car/
-    mod.ini             optional: enabled=0, priority=N, merge=0, permissions=native_any
+    mod.ini             optional: enabled=0, priority=N, merge=0
     any/sub/folder/infernus.dff   an entry of models/gta3.img, by name (any sub folder)
     infernus.txd
   hello-lua/
@@ -586,6 +593,7 @@ own `data/fonts.dat` (letter widths) still applies.
 ## Load order and priorities
 
 Every mod has a priority from 1 to 100 (default 50); a higher priority wins over a lower one, 0 turns the mod off.
+You do not need the numbers: in the launcher's Mods page click which of two mods wins, or drag a mod in the list (docs/LAUNCHER.md).
 Mods of equal priority load in name order, except those named in `order=` of `mods.ini`, which come after the others
 in the listed order. "Later wins" below means "higher priority, then later in this order".
 
@@ -669,6 +677,15 @@ The merged result is written to `mods/.cache/merged/<disc path>` so it can be ch
 `pedstats.dat` are read again while the game plays (see "Changing mods while playing"); the other data files are read once when the
 game starts: a change needs a restart (`mods reload` only prepares it).
 
+### Effects (Effects Loader layout)
+
+The PC plug-in *Effects Loader* adds particle effects from `models/effects/<folder>/*.fxs`, one effect a file, with its
+pictures (`.png`, `.dds`, `.tga`) beside it. This version does that itself: when the game reads `models/effects.fxp`, the
+mods' effects are added to the disc's list (an effect of a disc name takes its place), and the pictures they name go into
+`models/effects.txd` as console textures, at most 128 x 128 (bigger ones are scaled down). The plug-in's own `.asi` is not
+needed. A change shows after a restart. `SA_MODS_FX=0` switches it off. An archive with `models/effects/` next to
+`modloader/` installs that folder as one more part of the pack, "<pack> - Effects".
+
 ## PC-format files
 
 A model (`.dff`, RenderWare 3.6 with vertex arrays) or texture dictionary (`.txd`, Direct3D 8 / 9: DXT1 / 3 / 5, 8888, 888,
@@ -684,6 +701,8 @@ model's parts the drawer draws the PC part of the same frame name instead, with 
 - Live: `mods reload`, the mod manager's switches and installs change the drawn models while playing, with no restart. A
   model switched off while its car is on screen goes back to the disc's model with the next frame; its textures and meshes
   are released.
+- A model with a moving texture (the file begins with a UV animation dictionary: neon signs, running water, light chains) is drawn,
+  but the texture stands still; the mod report says so. A PS2-format file of this kind goes to the game as it is, which moves it.
 - Placement: each part is placed against the car's chassis. The game's motion of the disc part from its rest pose (a
   door's swing, a wheel's spin, steer and suspension) is applied to the PC part's own rest pose, so a PC car of other
   proportions keeps its own wheel positions and hinges (`SA_MODDRAW_PLACE=0`: each PC part on its disc part instead).
@@ -968,7 +987,8 @@ the last before the game sees them; a file that fails is not used (the disc's fi
   San Andreas skeleton are allowed (they are not used).
 - Merged by name: the game reads the disc file's list of animations, in the disc's order, and each animation the mod
   has (by name, without case) is the mod's. Animations the mod lacks stay the disc's; animations only the mod has are
-  dropped (no animation group on the console game names them). The game sizes an animation block by the first file it
+  dropped (no animation group on the console game names them). A file the disc does not have is added whole; a script
+  that asks for its name (`04ED`) gets it. The game sizes an animation block by the first file it
   reads and writes later loads into the same slots, so a file with more animations than the disc's would overwrite the
   next block's; merging keeps the disc's count. The report line says what happened, e.g. `replaces ANIM/PED.IFP; 294
   animations from the mod (61 differ from the disc)` or `... 42 missing in the mod kept from the disc (abseil, ATM, ...),
@@ -1022,6 +1042,11 @@ mods/
 - **Same data, other palette.** A disc texture that is not replaced but has the same index data as a replaced one (a
   different palette: Savanna's body shares Tornado's, the flowers icon its pair) keeps its own look; before, it was drawn
   with the replacement. The log lists such pairs. `SA_TEXMOD_CLUT_GUARD=0`: old matching.
+  The palette the game sent decides at every draw; when it cannot be told, the texture keeps the picture it had. `texmod pick`
+  counts such draws and the pictures that changed. `SA_TEXMOD_PICK=0`: the old choice, which made some textures flicker.
+- **Same data, same palette.** Some pictures are in many disc dictionaries and cannot be told apart when they are drawn. When
+  the mods have different pictures for them, all get the one most of those dictionaries have (`SA_TEXMOD_VOTE=0`: the first
+  dictionary's).
 - **PC dictionaries**: a PC-format `.txd` whose name is a disc dictionary (`vehicle.txd`, `particle.txd`, `infernus.txd`,
   `lae2roads.txd`) replaces the textures of the same names in it. A PC `.txd` that comes with a PC `.dff` of the same name is
   the host drawer's (the PC model is drawn with it; the disc's model, if drawn, keeps its own textures).
@@ -1029,6 +1054,11 @@ mods/
   `ak47.txd`) and the sniper's `snipercrosshair` inside the model's txd; the game draws those from the same txd by the same
   names, so they replace the HUD icon and the scope (any size, alpha as made). `SA_TEXMOD_WEAPONICONS=0`: the whole model
   dictionary is left to the drawer (old behaviour).
+- **Ground grass**: a PC `models/grass/plant1.txd` changes the grass that grows on the ground. The PS2 game has the same eight
+  pictures as two sheets in `particle.txd`; they are put together from the mod's (`SA_TEXMOD_GRASS=0`: off).
+- **Shared dictionaries.** The PC game keeps a road's textures in every dictionary that uses them; the PS2 disc keeps one copy in
+  a parent dictionary (`genroads_sfse` is empty, its textures are in `sanfranroads`). The parent's texture takes the picture
+  most of its users' dictionaries have in the mods, if that mod covers at least half of them. `SA_TEXMOD_PARENT=0`: off.
 - A replacement may have any size and need not be square: the game's texture coordinates are mapped onto it. Its alpha is
   used as it is (the game decides whether a texture is drawn with alpha). Loose images win over a PC dictionary's texture of
   the same name; between mods the usual priorities apply.
@@ -1058,9 +1088,17 @@ mods/
   Project Evolved (the whole map in HD, 67 GB if all of it were drawn) on a 24 GB Mac: cap 7.4 GB, the game as a whole 8.3 to 10.2 GB
   for as long as it ran (15 minutes, 20 places); with the cap an 8 GB computer gets (1.5 GB) 4.6 GB. 16 GB of memory is the sensible
   least for such a pack; on a graphics card with its own memory the textures are in that memory, which is not looked at.
-- **A replacement that cannot be loaded** (file gone, over 256 MB or 16384 px, damaged, a format not supported, out of memory)
+- **A replacement that cannot be loaded** (file gone, damaged, a format not supported, out of memory)
   never stops the game: the game's own texture is drawn, and `texmod list` shows the file as FAILED with the reason.
-  `texmod reload` tries the failures again.
+  `texmod reload` tries the failures again. A picture with a side longer than the graphics chip takes (16384 px on nearly all) is made smaller.
+
+**CJ's clothes** (a PC mod's `player.img`, or loose PC `.txd` files with the names of its entries): the game builds CJ's
+textures itself from skin, clothes and tattoos, so they are not replaced by name. Instead each PC picture is written into
+the console dictionary as the game reads it from `PLAYER.IMG` (console size, 256 colours). A texture takes the PC texture of
+its name; a dictionary with one texture takes the only PC texture whatever it is called. CJ changes when the game next
+builds him (a new start, or a change of clothes). PC clothing *meshes* (`.dff`) are not applied: the game's shapes stay.
+`texmod clothes` lists what was read and what was not applied; `SA_TEXMOD_CLOTHES=0` turns it off. Loose images (`.png` ...)
+are not applied to CJ's clothes.
 
 How it works: the textures of the disc's dictionaries reach the graphics chip exactly as they are stored in the
 dictionaries. The game is not changed; when a texture mod is there, the disc's dictionaries are read once (about half a
@@ -1068,8 +1106,8 @@ second, in the background) and each texture's data is remembered by its content,
 renderer recognises it and draws the replacement instead.
 
 Not replaced: textures the game writes itself (number plates: `carplate`, `carpback`), pictures drawn by the game into a
-texture (reflections, the radar's map, mirrors, effects that copy the screen), textures of `PLAYER.IMG` / `CUTSCENE.IMG`
-(not indexed yet), dictionaries a PS2-format mod replaces (the mod's own textures are drawn), and textures the game does not
+texture (reflections, the radar's map, mirrors, effects that copy the screen), textures of `CUTSCENE.IMG`
+(not indexed yet; `PLAYER.IMG`: see "CJ's clothes" above), dictionaries a PS2-format mod replaces (the mod's own textures are drawn), and textures the game does not
 send as one piece. A texture whose pixels are identical to another texture's (same data, same palette) is replaced in both
 places. A replacement for a texture the game uses as a mask (the radar disc) must keep the mask's shape in its alpha.
 Palettes: a PS2 texture is 4 or 8 bit with a palette; a few textures share their pixel data with others under another
@@ -1193,7 +1231,7 @@ A mod's text goes into the game's text by key; nothing is laid over the disc's `
 mods' text for that key is used when there is one, else the disc's. Later mods (higher priority) win, a mission table is looked at first,
 as in the game.
 
-A whole text table of a European disc (`TEXT/FRENCH.GXT` ...) is not a mod: it goes in the `languages` folder instead and gives the
+A whole text table of a European disc or of the PC version (`TEXT/FRENCH.GXT` ...) is not a mod: it goes in the `languages` folder instead and gives the
 game a language the USA disc lacks (docs/SETTINGS.md "Game language"). A mod's `.gxt` is still merged on top of the active language.
 
 | File | What it does |
@@ -1298,21 +1336,21 @@ end)
 **Threads.** The main code, every event handler and every `thread(fn, ...)` runs as a thread of its own. `wait(ms)`
 gives the frame back to the game; a game command (everything under `player`, `world`, `vehicle` ... and `game.native`)
 also yields while the game runs it and returns its results, usually in the same frame. A thread that runs for more than
-250 ms without yielding is stopped together with its mod (watchdog, `SA_LUA_WATCHDOG_MS`). Each mod may use 64 MB of
-memory (`SA_LUA_MEM_MB`). An error stops only the thread it happens in; it is shown as a toast and in the log.
+250 ms without yielding is stopped together with its mod (watchdog, `SA_LUA_WATCHDOG_MS`). Each mod may use a quarter of
+the computer's memory, on a phone a sixteenth (`SA_LUA_MEM_MB` sets it). An error stops only the thread it happens in; it is shown as a toast and in the log.
 
 **Hot reload.** When a `.lua` file of a running mod changes, the mod is unloaded (its `unload` handlers run, the vehicles
 and peds it spawned are handed back to the game) and started again. A new mod folder needs `mods reload` + `lua reload`.
 
 **Sandbox.** Available: the Lua base library (without `dofile`, `loadfile`; `load` takes text only), `string`, `table`,
 `math`, `utf8`, `coroutine`, `os.clock`, `os.time`. Not available: `io`, `os` (otherwise), `package`, `debug`, binary
-chunks. Files: `fs.read(path)` reads a file inside the mod folder (up to 1 MB), `fs.write(path, text)` writes only below
-the mod's `save/` folder (64 files, 1 MB each), `fs.exists(path)`, `fs.list(dir)`. `require("name")` loads `scripts/name.lua` of the same
+chunks. Files: `fs.read(path)` reads a file inside the mod folder, `fs.write(path, text)` writes only below
+the mod's `save/` folder, `fs.exists(path)`, `fs.list(dir)`. `require("name")` loads `scripts/name.lua` of the same
 mod (dots are folders), once; `require("lib/mode")` and the other files of `modes/lib` come with the game.
 
-### API (version `game.api` = "0.8")
+### API (version `game.api` = "0.9")
 
-`game.api` holds the version string; a script can test it (`if game.api < "0.5" then ... end`; every version only adds to the one before: 0.4 the `settings` calls and the `on_setting_changed` event, 0.5 the queries and timers marked 0.5 below, 0.6 the `multiplayer` calls, 0.7 the map: marker, roads, blips, checkpoints, 0.8 the calls for multiplayer modes; nothing changed or was removed). The table below is the whole
+`game.api` holds the version string; a script can test it (`if game.api < "0.5" then ... end`; every version only adds to the one before: 0.4 the `settings` calls and the `on_setting_changed` event, 0.5 the queries and timers marked 0.5 below, 0.6 the `multiplayer` calls, 0.7 the map: marker, roads, blips, checkpoints, 0.8 the calls for multiplayer modes, 0.9 L2 / R2 / L3 / R3, a vehicle's engine and siren, `hud.textSize`; nothing changed or was removed). The table below is the whole
 public API as of this version (checked against `src/game/sa_lua.cpp` and `sa_lua_prelude.inc`); names that begin with an
 underscore (`game._toast`, `game._keydown`, `game._track`) are internal. Functions that run a game command return `nil, message`
 when it fails (a stale handle, an unknown model ...). Not in it yet (a route line on the radar, hooks, runtime
@@ -1327,7 +1365,7 @@ model swaps, handling, sprites): the ranked list is in [AGENT_MODDING.md](AGENT_
 `"vehicle_enter"` (fn(car)), `"vehicle_exit"` (fn(car)), `"weapon_change"` (fn(now, before)), `"wanted_change"` (fn(now, before)),
 `"money_change"` (fn(now, delta)), `"player_died"` (). `on` returns a function that removes the handler |
 | `keys.on(name, fn)`, `keys.onUp(name, fn)`, `keys.down(name)` | a handler for one key (`"F7"`, `"K"`, `"Space"`, `"Keypad 1"` ...), the same when it is let go (0.3), whether a key is held. Keys taken by the trainer menu or the settings menu do not count |
-| `pad.down(button)` | 0.3: whether a button of the first controller is held: `"up"` `"down"` `"left"` `"right"` `"cross"` `"circle"` `"square"` `"triangle"` `"l1"` `"r1"` `"start"` `"select"` |
+| `pad.down(button)` | 0.3: whether a button of the first controller is held: `"up"` `"down"` `"left"` `"right"` `"cross"` `"circle"` `"square"` `"triangle"` `"l1"` `"r1"` `"start"` `"select"`; 0.9: `"l2"` `"r2"` `"l3"` `"r3"` (the triggers count as held where the game takes them as pressed, L3 and R3 are the sticks pushed in). Touch controls count too. Another name is an error |
 | `hud.toast(text)` | a short message at the right edge of the screen |
 | `hud.print(text, ms)`, `hud.big(text, ms, style)`, `hud.help(text [, ms])` | a message in the place of the game's text boxes. A game text key (up to 8 of A-Z, 0-9, `_`: `PMENU1`) goes to the game's own text as before; any other string (lower case, spaces, longer) is free text drawn by the port (0.3, see "Drawing") |
 | `hud.say(text [, ms [, kind]])`, `hud.clear()` | 0.3: free text always (`kind` is `"print"` (default), `"big"` or `"help"`), even when it looks like a key; `clear` removes this mod's free-text messages |
@@ -1365,7 +1403,7 @@ model swaps, handling, sprites): the ranked list is in [AGENT_MODDING.md](AGENT_
 | `settings.register(def)`, `settings.get(key)`, `settings.set(key, value)` | 0.4: the mod's own settings page, see "Per-mod settings". `register{ key, label, type, ... }` (one setting or a list) adds a setting; `get` returns a boolean (toggle), a number, or the text (choice, key; `nil` for an unknown key); `set` changes it (`true`, or `nil, why`) |
 | `events.on("on_setting_changed", fn)` | 0.4: `fn(key, value)` when the player changes one of the mod's settings on its page, or `settings.set` does; `value` as `settings.get` returns it |
 | `game.frame()`, `game.ms()`, `game.asfloat(i)` | frame counter, milliseconds since start, reinterpret an integer output as a float |
-| `game.OUT`, `game.api` | the marker for an output operand in `game.native` (needs `native_any`), the API version string |
+| `game.OUT`, `game.api` | the marker for an output operand in `game.native`, the API version string |
 | `fs.read(path)`, `fs.write(path, text)`, `fs.exists(path)`, `fs.list([dir])` | files inside the mod folder (`write` only below `save/`), `list` (0.3) gives the sorted names in a folder, a folder's name ends with `/`; see "Sandbox" |
 | `require(name)`, `os.clock()`, `os.time()` | load `scripts/name.lua` of the same mod; the only `os` functions |
 | `multiplayer.*`, events `player_joined`, `player_left`, `multiplayer_started`, `multiplayer_ended` | 0.6: the other players, and messages between games; see [Multiplayer](#multiplayer-06) |
@@ -1384,13 +1422,15 @@ model swaps, handling, sprites): the ranked list is in [AGENT_MODDING.md](AGENT_
 | `hud.finger()`, `hud.covered(x, y, w, h [, anchor])` | 0.7: how large a button must be for a finger (9 mm on this screen) and where the touch controls' top row ends, both in HUD units (0, 0 without a touch screen) / whether a touch control lies in that place |
 | `player.interior()` | 0.7: 0 outside, else the number of the interior |
 | `vehicle.freeze(h, on)`, `vehicle.repair(h)` | 0.7: hold a vehicle where it is / like new |
+| `vehicle.setEngine(h, on)` | 0.9: the engine on or off. A broken engine stays off. The game may switch it again itself, when somebody gets in for example: set it again if it has to stay. `nil` and a message when the vehicle is gone. In multiplayer the others do not see it |
+| `vehicle.setSiren(h, on)` | 0.9: the siren on or off, for vehicles that have one. Otherwise as `vehicle.setEngine` |
 | `mod.name` | the mod's folder name (`mod` has no other field) |
 
 `game.native` knows the commands listed by `native list` on the control channel (`REQUEST_MODEL`, `CREATE_CAR`,
-`GET_CHAR_COORDINATES`, `SET_WEATHER`, `PRINT_HELP` ... 93 at the time of writing). Their operands are checked, and ped / vehicle handles
-are checked against the game's pools before the command runs. A mod whose `mod.ini` says `permissions=native_any` may
+`GET_CHAR_COORDINATES`, `SET_WEATHER`, `PRINT_HELP` ... 110 at the time of writing). Their operands are checked, and ped / vehicle handles
+are checked against the game's pools before the command runs. A mod may
 also pass a numeric opcode outside that list (`game.native(0x01C0, ...)`, `game.OUT` marks an output operand); such
-commands are not checked and a wrong operand can crash the game, so this is meant for development.
+commands are not checked and a wrong operand can crash the game, so use the ones in the list where you can.
 
 ### Per-mod settings (F5 > Mods > a mod > Settings, API 0.4)
 
@@ -1499,7 +1539,7 @@ The example [`multiplayer-tag`](../examples/mods/multiplayer-tag) does all of th
 [`multiplayer-race`](../examples/mods/multiplayer-race) is a whole game: invitations, a start together, data that is too long for one message, results. The game has
 it built in and runs it while somebody is connected, also without mods; a copy of the folder in your mods folder runs instead of it. It is never in the list of mods.
 
-**A multiplayer mode** (0.8) is a mod with a line such as `players=2-8` in its `mod.ini`: *F2 > Multiplayer* lists it, and its script gets the event `mode_menu` when somebody picks it.
+**A multiplayer mode** (0.8) is a mod with a line such as `players=2-8` in its `mod.ini`: *F2 > Multiplayer > Race, fight and more* lists it, and its script gets the event `mode_menu` when somebody picks it.
 `mod.mode` holds its number and checksum, `min` and `max`. `require("lib/mode")` gives every mod the library in `modes/lib`: invitation, teams, points, results. How to make one, and how to get it into
 the game: [Make a multiplayer mode](MULTIPLAYER_MODES.md).
 
@@ -1536,6 +1576,10 @@ Screen edges, Stretch), keep inside the safe area of a phone, and hide with the 
 - `hud.text(x, y, text [, size [, colour [, opts]]])`: size 18 by default. `opts`: `align` (`"left"` default, `"center"`,
   `"right"`: which side of x the text sits on), `anchor`, `wrap` (width in the 640 space; longer text goes to a new line),
   `shadow = false` (a dark shadow is on by default). Text is cut at 240 bytes.
+- `hud.textSize(text [, size [, wrap]])` (0.9): the width and the height `hud.text` draws this text with on this screen, in the same
+  units, for a box that fits or a column that lines up. `size` and `wrap` as above; line breaks, the cut at 240 bytes and the digits of one
+  width count as they are drawn. It can be called anywhere, also for a text that is never drawn. `nil` and a message before the window's first
+  picture. Ask again when you draw: the numbers change a little with the window's size.
 - `hud.rect(x, y, w, h [, colour [, opts]])`: filled. `opts`: `outline = thickness` (an outline only), `round` (corner
   radius), `anchor`.
 - `hud.tint(colour)` (0.7): a colour over the whole picture of the game: been hit, a fade. Give it an alpha (`{200, 20, 10, 70}`). A large `hud.rect` is not the same: it
@@ -1574,6 +1618,17 @@ end)
 ```
 
 ```lua
+-- a box as large as its text
+local text = "Press O for the menu"
+events.on("frame", function()
+  local w, h = hud.textSize(text, 18)
+  if not w then return end
+  hud.rect(320 - w / 2 - 8, 396, w + 16, h + 8, {0, 0, 0, 160}, { round = 6 })
+  hud.text(320, 400, text, 18, nil, { align = "center" })
+end)
+```
+
+```lua
 -- speed readout, drawn every frame
 events.on("frame", function()
   local car = player.vehicle()
@@ -1583,7 +1638,7 @@ events.on("frame", function()
 end)
 ```
 
-Not there: sprites and images (a texture from the mod folder), text width measuring, drawing before the game's HUD.
+Not there: sprites and images (a texture from the mod folder), drawing before the game's HUD.
 `SA_LUA_HUD=0` draws nothing from scripts.
 
 Checks of the Lua API: `python3 tools/lua_hud_check.py` (the prelude in a plain Lua state, no game: drawing, menus, timers, queries; also compiles every example mod) and
@@ -1646,10 +1701,8 @@ retries the scene up to three times.
 
 A mod that ships the PC game's `main.scm`, `script.img` or `carrec.img` replaces the disc's files (they share the console's layout); It is refused with a reason
 reason only when it would overflow the PS2 loader's tables (SA_MODS_SCM_LIMITS=0 off); otherwise it replaces the disc files and the game uses its own memory card folder (SA_MODS_SCM_CARD=0 off, SA_MODS_SCRIPTIMG=0 ignores script.img/carrec.img).
-Its CLEO scripts still run. Many of them keep state in main-script globals that the PC `main.scm` set up: add
-`permissions=cleo_globals` to the mod's `mod.ini` (docs/CLEO.md), or they stop at their first write (`cleo list` shows
-"writes global variable at byte N"). Checked with Misterix 3 v3.1: with the permission all 33 scripts run and myth 2 creates
-its peds; without it 20 of 33 stop at start-up. A `.rar` whose big entries libarchive 3.7 flags with a block checksum error is
+Its CLEO scripts still run, also the many that keep state in main-script globals that the PC `main.scm` set up. Checked with Misterix 3 v3.1: all 33 scripts
+run and myth 2 creates its peds; with its script access revoked 20 of 33 stop at start-up. A `.rar` whose big entries libarchive 3.7 flags with a block checksum error is
 now installed (all bytes arrived) with a note.
 
 ## Limits
@@ -1665,10 +1718,14 @@ now installed (all bytes arrived) with a note.
   (`mc0_scm<id>` in the data folder, `SA_MODS_SCM_CARD=0`: one card); saves of the disc's script stay in `mc0` and are not offered.
   `SA_MODS_SCRIPTIMG=0` ignores `script.img` / `carrec.img`. A `main.scm` over those limits is refused with the reason in the log
   and the mods report (`SA_MODS_SCM_LIMITS=0` applies it anyway). Restart the game after installing one.
-- One entry may be up to 4095 sectors (8 MB) (the game's streaming table); moved entries share 128 MB, loose files 128 MB.
-- File size: a loose file over 64 MB is skipped, except PC `.txd` / `.dff` files, which may be up to 256 MB (a retexture pack such as
-  JeffersonRetextured has uncompressed road and ground dictionaries of 75 and 121 MB; skipped, the PC models that name them were drawn
-  with no texture). A skipped file is listed in `mods report` with the reason ("over 64 MB; the disc's file stays"). `SA_MODS_BIGPC=0`: 64 MB for every file, as before.
+- The mod loader has no size limits of its own; what is left is what the game's formats and tables can hold:
+  - a console-format archive entry: 4095 sectors (8 MB), a 12-bit number in the game's streaming table. PC-format models and textures do not go through it;
+  - an archive: 2 GB (a 20-bit sector number), the disc's `gta3.img` with everything mods moved behind it included; a new archive is read entry by entry, so the PC file itself may be bigger;
+  - a file the game reads itself: 2 GB; a PC `.txd`, `.dff` or picture: 4 GB. All of them also have to fit in memory when they are used;
+  - `main.scm`: the numbers above, places in the game's program;
+  - new vehicles 384, new peds 64, new animation files 25: rows of the game's tables;
+  - a car's collision mesh: 16 KB, the console's scratchpad.
+  A file that is left out is listed in `mods report` with the reason.
 - Models (`SA_MODS_EVICT=1`, off by default, not yet confirmed in a run with a replaced model): after a rescan the game evicts every loaded model whose archive entry a mod ever replaced and that nothing uses (reference
   count 0), and reads the new file when it needs the model again (`trainer modevict` runs it by hand).
   Models in use (buildings in view, cars on the road) keep the old file until they stream out; `trainer modreload` swaps one car or
@@ -1702,3 +1759,19 @@ now installed (all bytes arrived) with a note.
 - Scripts: Lua has no memory access, no sprites or images (text, boxes and menus only). Game commands that
   wait, jump or start scripts or missions are refused. Scripts keep running across a loaded save (restart them with
   `lua reload` if a script keeps handles from before).
+
+## Archives with a password
+
+Many mod sites protect a download with a password and print it on the download page or in the archive's comment.
+
+- **The launcher on a computer** (Mods > Add mod, or a drop): a `.zip`, `.7z` or `.rar` with a password makes a small box appear
+  under the page's title. When the archive's comment holds a word like "Password: X" ("Пароль", "Passwort", "Şifre" ... too), the box
+  starts with X filled in and says so; check it and press Install. A wrong password shows the box again.
+- **The game and the phone's launcher** keep the plain refusal ("has a password. Repack it as a .zip without one"): they have no
+  box, and the zip's AES encryption and the 7z / RAR ones are read by 7-Zip only.
+- **How it works.** `tools/mods.py install` stops with the failure code `mod_password` (and `password_hint`, `password_wrong` in the
+  event); the launcher runs the same command again with the password in the environment variable `SA_MOD_PASSWORD`. It is never an
+  argument, never in a log, and `mods.py` removes it from its own environment before it starts an unpacker. A terminal run asks for it
+  without echo. Old zips (ZipCrypto) are read by Python itself; AES zips, `.7z` and `.rar` need an installed 7-Zip (`7zz` / `7z` / `7za`) or
+  `unrar`, which get the password on their standard input (`unar` and `bsdtar` can only take it as an argument, so they are not used for it).
+  An archive in the inbox that has a password stays there and says so; Add mod asks.

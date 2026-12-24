@@ -5,6 +5,7 @@ into units, that a stopped build goes on where it was, the pause file, a failing
 Usage:  python3 tools/device_pack_check.py
 """
 import json
+import glob
 import os
 import shlex
 import shutil
@@ -39,7 +40,8 @@ text = open(src).read()
 read = [src] + [x.split('"')[1] for x in text.splitlines() if x.startswith("#include")]
 open(a[a.index("-MF") + 1], "w").write(out + ": " + " \\\n ".join(read) + "\n")
 open(out, "w").write("obj " + "".join(open(x).read() for x in read))
-open(sys.argv[1], "a").write(src + "\n")
+import os
+open("%s.%d" % (sys.argv[1], os.getpid()), "a").write(src + "\n")  # a file for each compile: two appends at once lose lines on Windows
 """
 
 
@@ -252,17 +254,33 @@ def kept_checks(work, gen, w, units, base, pch, compiled):
     dp.keep(kept, w, units, 0)
     before = recompile.generated_files(converted)
     shutil.rmtree(converted)
-    dp.restore_generated(kept, converted)
+    dp.restore_generated(kept, converted, recompile.inputs_hash(), recompile.pack_content.made_with())
     check(recompile.generated_files(converted) == before and os.path.isfile(os.path.join(converted, "recompile_stamp.json")), "the converted code comes back whole")
     shutil.rmtree(converted)
     real = recompile.inputs_hash
     try:
         recompile.inputs_hash = lambda game="sa": "another converter"
-        dp.restore_generated(kept, converted)
+        dp.restore_generated(kept, converted, recompile.inputs_hash(), 0)
         check(not os.path.exists(converted), "a changed converter: the kept converted code is left alone, the disc is converted")
     finally:
         recompile.inputs_hash = real
     check(dp.depfile_paths("a.o: /x/b\\ c.cpp \\\n  /y/d.h\n") == ["/x/b c.cpp", "/y/d.h"], "a compiler's list of files is read")
+
+
+def game_checks():
+    """What differs per game comes from its description, for every one whose app makes packs."""
+    for path in sorted(glob.glob(os.path.join(dp.HERE, "games", "*.json"))):
+        with open(path, encoding="utf-8") as f:
+            description = json.load(f)
+        if "phone_build" not in description.get("phone", {}).get("features", ()):
+            continue
+        name, tools, game = description["id"], description["tools"], dp.kit_game(description)
+        modules = dp.kit_modules(description)
+        own = {tools + "/" + s + ".py" for s in ("recompile", "toolchain", description["disc_module"])}
+        check(own <= set(modules), "%s: the kit has its own recompile, toolchain and disc check" % name)
+        check("tools/recompile.py" in modules and "tools/device_pack.py" in modules, "%s: ...and the shared ones they load" % name)
+        check(os.path.isfile(os.path.join(dp.ROOT, *game["entry"].split("/"))), "%s: the pack's entry file is there" % name)
+        check(bool(game["titles"]) == bool(game["title_variable"]), "%s: with several titles, how its tools are told which" % name)
 
 
 def main():
@@ -309,9 +327,10 @@ def main():
         base = [sys.executable, os.path.join(work, "fake.py"), log]
 
         def compiled():
-            lines = open(log).read().split() if os.path.exists(log) else []
-            if os.path.exists(log):
-                os.remove(log)
+            lines = []
+            for f in glob.glob(log + ".*"):
+                lines += open(f).read().split()
+                os.remove(f)
             return len(lines)
 
         dp.compile_all(units, base, pch, w, 4, 4000)
@@ -353,7 +372,7 @@ def main():
         dp.write_pack(lib, out, {"abi": "1"})
         with zipfile.ZipFile(out) as z:
             info = json.loads(z.read("pack.json"))
-            check(z.namelist() == ["pack.json", dp.PACK_LIBRARY] and info["size"] == 7 and info["format"] == dp.PACK_FORMAT
+            check(z.namelist() == ["pack.json", "libsa_game.so"] and info["size"] == 7 and info["format"] == dp.PACK_FORMAT
                   and info["abi"] == "1", "the pack: its description first, then the library")
         check(dp.codegen_flags('/c++ --target=a -DX=1 -DSA_PACK_ABI=\\"z\\" -DPS2X_SPLIT_RUNTIME=1 -DSA_ID_EXTRA=1u -Iinc -g -O2 -std=gnu++20 -c f.cpp')
               == ["--target=a", "-DX=1", "-O2", "-std=gnu++20"], "the kit keeps the code generation flags only")
@@ -368,8 +387,9 @@ def main():
         dp.write_pack(lib, out, {"abi": "1", "arch": dp.flags_arch(flags)})
         with zipfile.ZipFile(out) as z:
             check(json.loads(z.read("pack.json"))["arch"] == "armv8.0", "pack.json names the baseline")
-        check({"device_pack", "recompile", "toolchain", "sa_paths", "progress"} <= set(dp.tool_modules(dp.KIT_SCRIPTS)),
+        check({"tools/%s.py" % n for n in ("device_pack", "recompile", "toolchain", "sa_paths", "progress")} <= set(dp.tool_modules(dp.KIT_SCRIPTS)),
               "the kit has the tools and what they import")
+        game_checks()
         content_checks(work)
     finally:
         shutil.rmtree(work, ignore_errors=True)

@@ -90,6 +90,33 @@ class SteamOS(unittest.TestCase):
         call.assert_not_called()
 
 
+class UnknownLinux(unittest.TestCase):
+    def test_only_a_known_system_gets_a_package_command(self):
+        import linux_packages
+        with tempfile.TemporaryDirectory() as d:
+            release = os.path.join(d, "os-release")
+            with mock.patch.dict(os.environ, SA_OS_RELEASE=release), mock.patch.object(tc, "IS_MACOS", False), \
+                    mock.patch.object(tc, "IS_FREEBSD", False), mock.patch.object(tc, "DEBIAN_VERSION", release + ".none"), \
+                    mock.patch.object(linux_packages.sys, "platform", "linux"), \
+                    mock.patch.object(linux_packages.os.path, "isfile", lambda p: False):
+                for text, want in (("ID=debian\n", 0), ("ID=linuxmint\nID_LIKE=\"ubuntu debian\"\n", 0), ("ID=fedora\n", 1),
+                                   ("ID=nobara\nID_LIKE=\"rhel centos fedora\"\n", 1), ("ID=cachyos\nID_LIKE=arch\n", 2),
+                                   ("ID=\"opensuse-tumbleweed\"\nID_LIKE=\"opensuse suse\"\n", None), ("ID=alpine\n", None)):
+                    with open(release, "w") as f:
+                        f.write(text)
+                    self.assertEqual(tc._linux_family(), want, text)
+                    with mock.patch.object(linux_packages, "open", mock.mock_open(read_data=text), create=True):
+                        self.assertEqual(linux_packages.family(), want, text)  # the copy that runs as root
+                out = io.StringIO()  # the last one: Alpine
+                with mock.patch.object(tc, "bundled_tools", lambda: None), mock.patch.object(tc, "_which", lambda *a: None), \
+                        contextlib.redirect_stdout(out):
+                    self.assertEqual(tc.linux_packages_command(tc.linux_missing({}, tc.LAUNCHER_LINUX_DEPS)), [])
+                    self.assertFalse(tc.check_linux_deps({}, tc.LAUNCHER_LINUX_DEPS))
+        self.assertIn("libvulkan-dev", out.getvalue())
+        self.assertIn("AppImage", out.getvalue())
+        self.assertNotIn("sudo", out.getvalue())
+
+
 class FailedCMake(unittest.TestCase):
     def test_cmake_error_far_above_the_end_is_shown_with_its_message(self):
         with tempfile.TemporaryDirectory() as d:
@@ -169,7 +196,7 @@ class Scripts(unittest.TestCase):
         self.assertEqual(check("ID=ubuntu\n", False), (0, ""))
         with open(os.path.join(REPO, "start.sh"), encoding="utf-8") as f:
             script = f.read()
-        self.assertLess(script.index("--check-platform || exit 1"), script.index("tools/build.py --launcher"))
+        self.assertLess(script.index("--check-platform || exit 1"), script.index('python3 "$GAME_SCRIPT"'))
 
     def test_windows_script_never_reads_path_inside_brackets(self):
         # issue 4: cmd fills %PATH% in while it reads a whole ( ) block; a quoted "C:\\Program Files (x86)\\..." there ends it
@@ -203,6 +230,7 @@ class Scripts(unittest.TestCase):
             os.makedirs(os.path.join(tree, "tools"))
             for name in ["start.sh", "VERSION"] + ["tools/" + f for f in os.listdir(os.path.join(REPO, "tools")) if f.endswith(".py")]:
                 shutil.copy2(os.path.join(REPO, name), os.path.join(tree, name))
+            shutil.copytree(os.path.join(REPO, "tools", "games"), os.path.join(tree, "tools", "games"))
             build = os.path.join(tmp, "build")
             os.makedirs(build)
             # the stub: writes a compiler failure into the launcher's build log and fails

@@ -52,17 +52,18 @@
 // RwTexDictionaryForAllTextures (0x346750): the list there never ends (node 0, whose next is 0) and the game thread spins for
 // good ("the game stopped", guest pc 0x346780). RemoveTxd is therefore ignored for a slot outside the store, and the walker
 // leaves a dictionary pointer that cannot be one alone (SA_TXD_GUARD=0 = the game's own code).
+#include "game/sa_ramview.h"
 #include "game/sa_wideids.h" // [sa] wide ids: the model-info table's address
 #include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 #include "game/sa_limits.h"
 #include "game/sa_addr.h" // [sa] game addresses (stage 4: the named constants of this file)
-#include "game/sa_hook.h"
+#include "core/guest/hook.h"
 #include "game/sa_guest.h" // guest RAM readers (load)
 #include "game/sa_drawdist.h" // [sa] streamCapMb for the `limits` line
 #include "game/sa_texarena.h" // [sa] reserve upper 64 MB for texture pixel arena
 #include "game/sa_diag.h" // [sa] plugin health (docs/REPORTING.md)
 
-#include "game/game_functions.h"
+#include "core/guest/game_function.h"
 #include "game/sa_lodlights.h"
 #include "game/sa_mapmods.h"
 #include "game/sa_newids.h"
@@ -149,7 +150,7 @@ namespace gtasa::limits
         // and the model loader writes to address 0 then and never ends. 256: more than the disc has kinds. Cut from the end of the heap too.
         constexpr uint32_t kVehKinds = 256u, kVehKindsPs2 = 20u, kVehKindBytes = 0x440u, kVehKindsBlock = kVehKinds * (kVehKindBytes + 1u);
         std::atomic<uint32_t> g_vehKindsBlock{0};
-        uint8_t *g_ram = nullptr;
+        gtasa::RamPtr g_ram; // game/sa_ramview.h
 
         std::atomic<uint32_t> g_heapStart{0}, g_heapEnd{0};
         std::atomic<int> g_created[kNumPools];   // size the game asked for / was given
@@ -521,7 +522,7 @@ namespace gtasa::limits
         bool addMatrixLinks(uint32_t n, uint32_t ra, uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             SET_GPR_U32(ctx, 4, n * kMatrixLinkBytes);
-            const bool done = sa_hook::callGuest(&ps2GameFunction<addr::worldrender::drawdist::kFnOperatorNewArray>,
+            const bool done = core::hook::callGuest(&ps2GameFunction<addr::worldrender::drawdist::kFnOperatorNewArray>,
                                                  addr::worldrender::drawdist::kFnOperatorNewArray, ra, rdram, ctx, runtime);
             const uint32_t block = GPR_U32(ctx, 2);
             if (!done || !block)
@@ -545,8 +546,8 @@ namespace gtasa::limits
         PS2_GUEST_CC void initMatrixHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t ra = GPR_U32(ctx, 31);
-            const sa_hook::CheckpointDefer defer(&runtime->eeScheduler()); // the list and its extension in one go
-            if (!sa_hook::callGuest(&ps2GameFunction<Fn>, Fn, ra, rdram, ctx, runtime))
+            const core::hook::CheckpointDefer defer(&runtime->eeScheduler()); // the list and its extension in one go
+            if (!core::hook::callGuest(&ps2GameFunction<Fn>, Fn, ra, rdram, ctx, runtime))
                 return;
             const size_t lines = gtasa::mapmods::modIplInstLines();
             if (lines == 0 || sa_env::off("SA_LIMITS_MODS") || sa_env::off("SA_POOLS_SCALE") || sa_env::off("SA_POOLS_MATRICES"))
@@ -577,7 +578,7 @@ namespace gtasa::limits
             }
             static std::atomic<uint32_t> refills{0};
             const uint32_t ra = GPR_U32(ctx, 31);
-            const sa_hook::CheckpointDefer defer(&runtime->eeScheduler());
+            const core::hook::CheckpointDefer defer(&runtime->eeScheduler());
             if (refills.load() < kMatrixRefillMax && addMatrixLinks(kMatrixRefill, ra, rdram, ctx, runtime))
                 std::fprintf(stderr, "[sa-limits] matrices: all held, %u more added (%u so far)\n", kMatrixRefill,
                              (refills.fetch_add(1) + 1u) * kMatrixRefill);
@@ -887,6 +888,11 @@ namespace gtasa::limits
                         for (uint32_t o = 0; o < 0x20u; o += 4u)
                             std::fprintf(stderr, " +%x=%08x", o, rd32(head + o));
                         std::fprintf(stderr, "\n");
+                        std::fprintf(stderr, "[sa-list] code addresses on the stack (the callers, some of them stale):"); // who passed a list that is none
+                        for (uint32_t o = 0, k = 0; o < 0x200u && k < 14u; o += 4u)
+                            if (const uint32_t w = rd32(GPR_U32(ctx, 29) + o); w >= ::gtasa::addr::kGuestRamLow && w < ::gtasa::addr::kRaScanEnd && (w & 3u) == 0u)
+                                ++k, std::fprintf(stderr, " %x", w);
+                        std::fprintf(stderr, "\n");
                         std::fflush(stderr);
                     }
                     setReturnU32(ctx, head);
@@ -895,6 +901,19 @@ namespace gtasa::limits
                 }
             }
             ps2GameFunction<kFnLinkListForAll>(rdram, ctx, runtime);
+        }
+
+        // [sa] A clump that could not be made (no memory left for the copy: streaming at its limit, seen after teleports) is 0. The
+        // game gives that 0 its animation data too: it writes a pointer near address 0 and sets a bit in "frame 0", through a pointer
+        // nobody has set - into any block of the heap, whose size then is wrong, and later the allocator goes round for ever.
+        PS2_GUEST_CC void animClumpInitHook(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            if (ctx->pc != kFnAnimClumpInit || GPR_U32(ctx, 4) != 0u)
+                return ps2GameFunction<kFnAnimClumpInit>(rdram, ctx, runtime);
+            static std::atomic<uint32_t> n{0};
+            if (n.fetch_add(1) < 4u)
+                std::fprintf(stderr, "[sa-list] no clump to give animations to (from 0x%08x)\n", GPR_U32(ctx, 31));
+            ctx->pc = GPR_U32(ctx, 31);
         }
 
         // ---- heap walk (game thread) ----
@@ -958,7 +977,8 @@ namespace gtasa::limits
             {
                 uint32_t stray = 0;
                 for (uint32_t id = 0; id < kModelSlots; ++id)
-                    stray += rd32(gtasa::wideids::kOriginalModelInfoPtrs + 4u * id) != 0u;
+                    if (id - gtasa::wideids::kHandModelFirst >= gtasa::wideids::kHandModelCount) // (those four: sa_newids.cpp puts them there)
+                        stray += rd32(gtasa::wideids::kOriginalModelInfoPtrs + 4u * id) != 0u;
                 std::snprintf(b, sizeof(b), " relocated=0x%08x old_table_nonzero=%u", kModelInfoPtrs, stray);
                 out += b;
                 if (gtasa::wideids::kStreamingInfo != gtasa::wideids::kOriginalStreamingInfo)
@@ -1100,7 +1120,7 @@ namespace gtasa::limits
             {"visible", "Visible entity list", "Entities the game draws in one frame (1000). The most seen is the peak; further ones are dropped.", false},
             {"lod_list", "Distant (LOD) list", "Distant building models drawn in one frame (1000).", false},
             {"rw_instances", "Built models (render objects)", "Models ready to draw. When full, some pop in again.", false},
-            {"stream", "Model memory", "Streamed models and textures in memory against the budget (Graphics > Draw distance > Model memory).", true},
+            {"stream", "Model memory", "Streamed models and textures in memory against the budget (Graphics > Advanced > Model memory).", true},
             {"archives", "Archive table", "Game archives open.", false},
             {"coronas", "Coronas", "Light glows in use.", false},
             {"heap", "Game heap", "The game's main memory (Game memory setting) in use, models and pools included.", true},
@@ -1391,7 +1411,10 @@ namespace gtasa::limits
         if (sa_env::off("SA_LIST_GUARD"))
             g_listGuard.store(false);
         else
+        {
             runtime.replaceFunction(kFnLinkListForAll, &linkListForAllHook);
+            runtime.replaceFunction(kFnAnimClumpInit, &animClumpInitHook);
+        }
         if (sa_env::defaultOn("SA_IPL_FILES"))
         {
             runtime.replaceFunction(kFnIplFilePatches, &iplFilePatchesHook);

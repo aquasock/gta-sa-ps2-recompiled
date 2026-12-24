@@ -1,6 +1,7 @@
 #include "ps2_iop_host.h"
 #include "runtime/ps2_iop_native.h" // [gta-recomp]
 #include "runtime/ps2_audio_out.h"
+#include "runtime/ps2_game_held.h" // [sa]
 #include "runtime/ps2_perf.h"
 #include "runtime/ps2_disc_image.h"
 
@@ -12,6 +13,7 @@
 #include "runtime/ps2_memory.h"
 #include "Kernel/Stubs/MemoryCard.h"
 #include "Kernel/Syscalls/Common.h"
+#include "Kernel/Syscalls/RPC.h"
 
 #include <algorithm>
 #include <chrono>
@@ -300,7 +302,7 @@ void PS2IopHostAdapter::threadMain(ps2x::iop::IopSubsystem &iop, ps2x::FpControl
         }
         if (ee != 0u)
             lastFeed = now;
-        else if (now - lastFeed > kStoppedNs)
+        else if (now - lastFeed > kStoppedNs || g_ps2GameHeld.load(std::memory_order_relaxed))
         {
             if (host > given)
                 forgive(host - given);
@@ -943,6 +945,11 @@ bool PS2IopHostAdapter::sendSifCommand(uint32_t commandId,
                                          commandId,
                                          packet,
                                          packetSize);
+}
+
+uint32_t PS2IopHostAdapter::eeRpcServer(uint32_t sid) const
+{
+    return ps2_syscalls::registeredRpcServer(sid);
 }
 
 void PS2IopHostAdapter::log(ps2x::iop::LogLevel level, std::string_view message)

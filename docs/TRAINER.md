@@ -20,7 +20,7 @@ theme, rows, switches, focus, toasts and touch rules.
 | Mods | every mod with a switch and what it changes (counts by kind); Enter opens the mod's page (what it replaces, who wins, keys, Rename); Find, Install all, Install from a path, Rescan, Open the mods folder, Conflicts, Load order, Card view (the full-page Mod Bay) | |
 | CLEO | scripts on request and running ones, each with a start / stop switch, Reload all scripts, Stop all running scripts | |
 | **More** | | |
-| Settings | All settings (F2), Controls (keys, mouse, pad: rebinding and the pad remap, `SA_CONTROLS_PAGE=0` off), toast messages, trainer beep, panel opacity and size | F2 (rebindable) |
+| Settings | All settings (F2), Controls (keys, mouse, pad: rebinding and the pad remap, `SA_CONTROLS_PAGE=0` off), toast messages, trainer beep, panel opacity and size, Quit the game (asks first; `SA_F5_QUIT=0` off) | F2 (rebindable) |
 | Reports | opens the report page | no key on a new install (bind one in F2 > Controls > Tool keys; an old sa.ini keeps F10) |
 
 - **F5 / Insert** opens the menu on the tab list with the cursor on the tab you used last (never Mods / CLEO), nothing entered, and closes it.
@@ -115,6 +115,23 @@ New clothes, a haircut, fat or muscles show once you are CJ again (`SA_TRAINER_S
 model). In multiplayer the others see the skin you picked. It changes the looks and the walk only: you are as strong and as easily hurt
 as CJ (`SA_SKIN_STATS=0`: with the numbers of that person, as the game does it).
 
+### Wardrobe (clothes, haircut, tattoos)
+
+Player > **Wardrobe (clothes)** changes what CJ wears from anywhere, not only in a shop or at the wardrobe in a safe house. The pieces are the
+ones the game's own price list sells (DATA/SHOPPING.DAT, as the game reads it, so a mod's list counts), with the names the shop signs show.
+The page has a row for each body part: **Haircut**, **Torso**, **Legs**, **Shoes**, **Hat**, **Glasses and masks**, **Necklace**, **Watch** and
+**Costume** (the cop, pimp, valet suits and the others), then **Tattoos** (nine rows, one for each part of the body), **Outfits** and **Take
+everything off**. On a row Left / Right put the next piece on at once, Enter opens the whole list of that part (a tap does too): Enter on a piece
+wears it, the first row of a list takes the piece off (the torso, haircut, legs and shoes have no "off": they go back to the plain piece in the list).
+
+Under the hood it is what the shops do: GIVE_PLAYER_CLOTHES (0784) with the keys of the texture and the model name, then BUILD_PLAYER_MODEL
+(070D). Several changes in a row make one rebuild, which waits while CJ is in a vehicle or a cutscene runs. The clothes are CJ's own
+(CPedClothesDesc), so the game saves them with the game as for bought clothes, and the cutscenes use them. While you wear another skin the
+clothes change but show when you are CJ again. **Outfits** keeps how CJ looks now in one of five slots (`outfits.ini` next to `sa.ini`,
+`SA_TRAINER_OUTFITS=path` uses another file) and puts it on again later. The trainer changes the first player only; in multiplayer the others
+do not see the clothes. Control channel: `trainer wardrobe state | items PART | wear PART TEXTURE|none | cycle PART +1|-1 | strip | save N | outfit N | rebuild`
+(PART 0 torso, 1 haircut, 2 legs, 3 shoes, 4 to 12 tattoos, 13 necklace, 14 watch, 15 glasses, 16 hat, 17 costume). `SA_TRAINER_WARDROBE=0` removes the page.
+
 ### Player options
 
 The Player page holds, besides god mode, no-clip, health, armour and money:
@@ -157,6 +174,8 @@ Trainer beep: every toast (trainer action or F2 setting change) also plays the g
 The "Sit in the driver's seat" switch is on by default; the choice is kept in `sa.ini` (`trainer.drive_in`, a missing key means on).
 
 Switches: `SA_TRAINER_EXPERIMENTAL=0` (no Experimental page), `SA_TRAINER_QUEST_PLACE=0` (a mission starts where you stand), `SA_TRAINER_FREECAM=0`, `SA_TRAINER_TOASTS=0`, `SA_TRAINER_DRIVE_IN=0`, `SA_TRAINER_DRIVE_CLEAR=0` (spawn into the seat without ending what CJ was doing), `SA_TRAINER_DRIVE_CAM=0` (no camera restore after swapping vehicles; fixes the camera staying on a bicycle / bike), `SA_TRAINER_BEEP=0`.
+
+The seat of a car or bike is taken a few game frames after the vehicle appears (`SA_TRAINER_SPAWN_SETTLE=0`: at once): a bike needs its first frames alone to get its handling right, else it lifts its front wheel too easily.
 
 Spawning a vehicle with the driver switch on while already driving another one moves the player into the new vehicle (`SA_TRAINER_DRIVE_SWAP=0` keeps the old behaviour: the player stays in the old one).
 

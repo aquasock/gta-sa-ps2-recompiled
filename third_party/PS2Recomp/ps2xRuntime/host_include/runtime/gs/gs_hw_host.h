@@ -25,3 +25,28 @@ void gsHwFewFrames(bool few);
 void gsHwPauseInterpolation(bool on);
 // How long the picture shown last had been finished when the main thread took it (ns; -1: none yet). Any thread.
 int64_t gsHwFrameWaitedNs();
+
+// [sa] Which of several replacements with the same index data a palette picks. Off: the picker before 2026-12-20 (the last upload at
+// the palette's address counts even when it is gone, no match takes the first entry), also SA_TEXMOD_PICK=0. Any thread.
+void gsHwSetTexturePick(bool on);
+struct GSHwTexPickStats // since the last take; a lookup = a bind not served from the bind caches whose index data has several entries
+{
+    uint64_t lookups = 0, remembered = 0, unmatched = 0; // remembered: no palette upload matched, the texture's earlier match was taken
+    uint64_t flips = 0;                                  // a texture (index data + palette) drawn with another picture than the last time
+    size_t textures = 0, flipping = 0;                   // how many textures were looked up / changed their picture more than once
+};
+GSHwTexPickStats gsHwTexturePickTake();
+// [sa] Ground grass in one pass without depth (Grass: Simple): cheaper for the graphics chip, thick grass looks softer. Any thread.
+void gsHwSetGrassFlat(bool on);
+// [sa] HDSHARP: how replacement textures (gsHwSetTextureReplacements' full variants) are read, for a game that wants it apart from
+// gsHwSetAnisotropy: anisotropic filtering with up to `anisotropy` samples (2..16) over their own mip chain, the level chosen by their own
+// size; the game's TEX1 (made for the disc texture's size) is not applied to them. 0: as before (plain trilinear, or with
+// gsHwSetAnisotropy on the game's TEX1 bias). PS2X_HW_REPL_ANISO=<n> and `replaniso N` live win over it (0 = as before). Any thread.
+void gsHwSetReplacementAnisotropy(int anisotropy);
+
+// [bully] A mod script's mirror (the PC script loader's mirror mod): each 3D frame's picture mirrored right after its last 3D draw
+// (native, or depth-tested and not at the far plane), so the HUD and text drawn over it stay readable. 1 left to right, 2 upside
+// down, 3 both, 0 off; asked for again at least every 0.25 s, else it ends by itself. gsHwMirroredScenes: frames mirrored so far
+// (none: this renderer cannot, the caller mirrors the whole picture). Any thread.
+void gsHwSetMirrorScene(int flags);
+uint64_t gsHwMirroredScenes();
