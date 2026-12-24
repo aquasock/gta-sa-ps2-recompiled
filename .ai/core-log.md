@@ -910,3 +910,33 @@ None.
 - User Test: N/A
 
 ---
+
+## 22 COMMIT Unreleased 2026-12-23T20:25:22-07:00
+
+#### Coming From:
+
+Unreleased 2939723
+
+#### Purpose:
+
+Merge upstream `main` `c5feb1e` into the fork, taking upstream's issue #58 fade fix in place of the fork's `alphaDrawHook`, keeping the fork's diagnostics and documentation, and delete the redundant `fix/foliage-alpha-fade-pop` branch.
+
+#### Outcome:
+
+`git merge --no-ff upstream/main` merged `c5feb1e` (three commits past `4de4253`: `05a74e3`, `4460d8d`, `c5feb1e`; 1154 files changed) into fork `main` as merge commit `7edd84e` over `2939723`, with content conflicts in `docs/DISC.md`, `src/game/sa_foliage.cpp` and `src/main.cpp`. `docs/DISC.md` keeps upstream's `.chd` section and the fork's "Where to keep the image" paragraph; `src/game/sa_foliage.cpp` takes upstream's `renderEntityHook` fade fix on `kFnRenderFadedEntity` (0x2922B0) and removes the fork's `alphaDrawHook` and `g_origAlphaDraw`, while keeping the fork's `CheckpointDefer`/`finishGuestCall` deferral in `setupHook` alongside upstream's `g_setupScale` and using upstream's `gtasa::RamPtr g_ram`; `src/main.cpp` keeps both `fadetrace::install` and upstream's `pardraw::install`. `src/game/sa_fadetrace.cpp` was adapted from the old `sa_hook.h` header and `sa_hook::` namespace to upstream's relocated `core/guest/hook.h` and `core::hook::`, and `tools/guesthooks.py` CHAINS gained the deliberate SA_FADETRACE chains (0x21C780, 0x271130, 0x2C1420 extended; 0x2922B0, 0x2C1840, 0x2C5260, 0x2C5670 and 0x2C5C20 added) so the `duplicates` gate's `hook-twice` rule passes. The first configure failed because the offline `deps/` tree lacked upstream's new `libchdr` pin (and, after `--reconfigure`, the `glslang`/`spirv_cross` sources `tools/shader_tools.py` needs with the cached `SA_RHI_VULKAN=ON`); `deps/libchdr` (72db197125ab29f1ef3bec4066884ec0e10851c8), `deps/glslang` and `deps/spirv_cross` (vulkan-sdk-1.4.350.1) were fetched into the gitignored `deps/` tree with `deps/fetch_library` and added to `deps/manifest.json` (`python3 tools/deps.py check` now reports complete). `python3 tools/build.py --reconfigure` built `build/sa` in 1002 steps and 5m03s (ThinLTO + profile-guided), then `python3 tools/build.py --recompile /run/media/vash/GIT/gta-appimage-test/sa-nvme.iso` recompiled the stale generated code (4 changed files under generated/) and rebuilt `build/sa` in 6 steps (324,011,184 bytes). `sh tools/hooks/pre-merge-gates.sh` passed all 15 gates on the merged tree (`pack_abi`: pack interface id ddefcad556494216; `docs`: 1636 links and mentions, 0 broken; `package_paths`: 30 CMake files, 0 problem(s)); the merge was committed before the project-memory update, then `fix/foliage-alpha-fade-pop` was deleted locally and from `origin` so `git ls-remote --heads origin` lists only `refs/heads/main`. `.ai/core-reference.md` revised REP-001 (15 gates), REP-002 (ddefcad556494216) and UPR-001 (merge `7edd84e`, branch deleted) in place; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry twenty-two of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values; the game was not run and no user test was performed.
+
+#### Next Steps:
+
+Play-test the merged 0.1.3 build (`build/sa`, merged with upstream's fade fix and the fork's diagnostics) on this bench and report the result; otherwise watch upstream for the 0.1.3 release and check whether batinium's co-author credit on the issue #58 fix appears in the release notes or commit.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: PASS
+- Deployment: N/A
+- User Test: NOT RUN
+
+---
