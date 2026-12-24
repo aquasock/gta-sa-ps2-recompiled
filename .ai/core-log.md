@@ -880,3 +880,33 @@ None.
 - User Test: PASS
 
 ---
+
+## 21 COMMIT Unreleased 2026-12-23T18:10:52-07:00
+
+#### Coming From:
+
+Unreleased d4f47f4
+
+#### Purpose:
+
+Record the upstream state and the closed issue #52, issue #58 and pull request #63 in project memory after resuming the project on 2026-12-23.
+
+#### Outcome:
+
+`git fetch upstream` moved upstream `main` from `4de4253` to `c5feb1e` (three commits: `05a74e3`, `4460d8d`, `c5feb1e`), and `git show upstream/main:VERSION` reads `0.1.3`, while `gh release list --repo batinium/gta-sa-ps2-recompiled` shows no 0.1.3 release yet (newest is the v0.1.3-preview1 pre-release published 2026-12-19T15:15:45Z and v0.1.2 is Latest). Upstream `05a74e3` adds `renderEntityHook` on `kFnRenderFadedEntity` (0x2922B0) in `src/game/sa_foliage.cpp` under "The game's own fade at the end of the draw distance (0.1.3)", fixing the same fade draw as the fork's `alphaDrawHook`. `gh pr view 63` returned state CLOSED with closedAt 2026-12-22T20:00:14Z, mergedAt null and mergeCommit null and one comment from batinium at 2026-12-22T20:00:14Z saying he landed his own fix on the same fade draw in main, added the explanation of the cause to the code and credited aquasock as co-author, and closed the pull request rather than make it resolve conflicts; no `Co-authored-by` trailer or `aquasock` mention was found in the three fetched commits or the upstream tree, so the credit is unverified. `gh issue view 52` returned state CLOSED with closedAt 2026-12-22T19:52:46Z and batinium's comment that the fix is in 0.1.3 (tracking #47 and #66); `gh issue view 58` returned state CLOSED with closedAt 2026-12-22T19:57:02Z and batinium's comment that 0.1.3 fades trees in smoothly at every draw distance and that he will reopen it if the flicker is still seen. Local state: fork `aquasock/gta-sa-ps2-recompiled` `main` at `d4f47f4` equal to `origin/main` with a clean tree, branch `fix/foliage-alpha-fade-pop` at `5b5250d` still present locally and on `origin`, `build/sa` dated 2026-12-19, and no game process running. A `git merge-tree --write-tree main upstream/main` dry run reported content conflicts in `docs/DISC.md`, `src/game/sa_foliage.cpp` and `src/main.cpp`; `.ai/core-reference.md` revised UPR-001 and RUN-004 in place and `last_reviewed` to 2026-12-23; the core-syntax audit re-read `.ai/core.md` and `.ai/core-syntax.md`, inspected the complete `.ai/` diff, confirmed `.ai/core.md` is unchanged, and validated this entry as entry twenty-one of the active log with a four-field header, six sections in canonical order, single-paragraph prose, a one-sentence Purpose, eligible Files Modified (`None.`), and allowed Status values; `sh tools/hooks/pre-merge-gates.sh` passed all 13 gates.
+
+#### Next Steps:
+
+Merge upstream `c5feb1e` into the fork's `main` and resolve the conflicts in `docs/DISC.md`, `src/game/sa_foliage.cpp` and `src/main.cpp` (taking upstream's `renderEntityHook` fade fix, keeping the fork's diagnostics adapted to upstream's relocated hook header (`core/guest/hook.h`)), delete the now-redundant branch `fix/foliage-alpha-fade-pop` locally and on `origin`, and rebuild and test; the open foliage question remains why normal gameplay drops and reloads the model mid-view while the free camera does not.
+
+#### Files Modified:
+
+None.
+
+#### Status:
+
+- Build: N/A
+- Deployment: N/A
+- User Test: N/A
+
+---
